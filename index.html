@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080c10" />
+    <meta name="description" content="Live 2D map of every active satellite, using CelesTrak orbital data." />
+    <title>Active satellites</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230d1319'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%238fd3f4'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <canvas id="base" aria-hidden="true"></canvas>
+      <canvas
+        id="sats"
+        tabindex="0"
+        role="img"
+        aria-label="Map of active satellites. Arrow keys pan, plus and minus zoom, zero resets the view. Use the search box to select a satellite."
+      ></canvas>
+      <div id="tip" hidden></div>
+
+      <aside id="side" aria-label="Search and filters">
+        <h1>Active satellites <span id="total" class="num"></span></h1>
+        <div id="search">
+          <input
+            id="q"
+            type="search"
+            placeholder="Search name or NORAD ID"
+            aria-label="Search by name or NORAD ID"
+            autocomplete="off"
+            spellcheck="false"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="results"
+            aria-autocomplete="list"
+          />
+          <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
+        </div>
+        <details id="legend" open>
+          <summary>Classes</summary>
+          <ul id="classes"></ul>
+          <p id="dropped" hidden></p>
+        </details>
+      </aside>
+
+      <section id="panel" aria-labelledby="p-name" hidden>
+        <header>
+          <h2 id="p-name" tabindex="-1"></h2>
+          <button id="p-close" type="button" aria-label="Close details">×</button>
+        </header>
+        <dl id="p-list"></dl>
+        <p class="note"><span class="key back"></span>last orbit <span class="key ahead"></span>next orbit</p>
+      </section>
+
+      <div id="bar">
+        <div id="controls">
+          <div id="clock">
+            <time id="utc" class="num"></time>
+            <time id="local" class="num"></time>
+          </div>
+          <div class="group" role="group" aria-label="Time speed">
+            <button type="button" data-speed="1" aria-label="1 times speed">1x</button>
+            <button type="button" data-speed="10" aria-label="10 times speed">10x</button>
+            <button type="button" data-speed="60" aria-label="60 times speed">60x</button>
+            <button type="button" id="live">Live</button>
+          </div>
+          <div class="group" role="group" aria-label="Zoom">
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="reset">Reset</button>
+          </div>
+          <div class="group" role="group" aria-label="Map projection">
+            <button type="button" data-projection="naturalEarth">Natural Earth</button>
+            <button type="button" data-projection="equirectangular">Equirectangular</button>
+          </div>
+          <p id="age" role="status"></p>
+        </div>
+        <footer>
+          Orbital data: <a href="https://celestrak.org/" rel="noopener">CelesTrak</a>. Map:
+          <a href="https://www.naturalearthdata.com/" rel="noopener">Natural Earth</a>. Positions are approximate; not
+          for collision avoidance.
+        </footer>
+      </div>
+
+      <div id="status" role="alert">Loading orbital data…</div>
+      <noscript>This map needs JavaScript.</noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

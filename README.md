@@ -1,0 +1,75 @@
+# Satellite map
+
+This site shows the live position of every active satellite, about 17,000 of them, on a 2D map: https://jjohns2950.github.io/satellite-map/
+
+## What it shows
+
+- Each dot is one satellite, placed at the point on Earth directly below it and colored by class. Starlink, about two thirds of the total, is drawn smaller and dimmer so the rest stay visible.
+- The legend filters by class and counts the satellites in each. Search takes a name or a NORAD catalog number.
+- Clicking a satellite shows its altitude, speed, position and orbit, plus its path over the ground for the last orbit (dashed) and the next one (solid).
+- Time runs at 1x, 10x or 60x. "Live" returns to now. The darker area of the map is night.
+- Keyboard: arrow keys pan, `+` and `-` zoom, `0` resets, `Esc` closes the details.
+
+The first matching rule sets the class:
+
+| Class | Rule |
+| --- | --- |
+| Space stations | NORAD 25544 (ISS) and 48274 (Tiangong) |
+| Starlink, OneWeb | Name |
+| Highly elliptical | Eccentricity of 0.25 or more |
+| Geosynchronous | Period of 1,400 to 1,480 minutes |
+| Low orbit | Highest point under 2,000 km |
+| Medium and other | Everything else |
+
+## Data source
+
+Orbital data comes from [CelesTrak's active-satellite list](https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv) in OMM CSV format, which carries six-digit catalog numbers. Land outlines come from [Natural Earth](https://www.naturalearthdata.com/).
+
+CelesTrak updates every two hours, allows one download per update and blocks addresses that repeat requests. The browser therefore never contacts CelesTrak; it reads a copy published with the site.
+
+## How refresh works
+
+One workflow, [`deploy.yml`](.github/workflows/deploy.yml), does everything:
+
+| Trigger | Data | Deploys |
+| --- | --- | --- |
+| Every two hours, or a manual run | One CelesTrak request | Only if the download is new and valid |
+| Push to `main` | The live site's copy, or `seed/` if there is no live site | Yes |
+
+- If CelesTrak says its data has not changed, the run ends cleanly and the site stays as it was.
+- If the download fails in any other way, the run fails, GitHub notifies the owner and the site stays as it was. The script never retries.
+- An open page checks for new data every 30 minutes and swaps it in without reloading. It shows a warning when the data is more than 24 hours old.
+
+**GitHub pauses scheduled workflows after 60 days without repository activity.** The site stays up, but its data stops updating. To restart it, open the repository's Actions tab, select "Refresh and deploy" and choose "Enable workflow". The command line does the same:
+
+```bash
+gh workflow enable deploy.yml --repo jjohns2950/satellite-map
+```
+
+## Accuracy limits
+
+Positions are approximate. Do not use them for collision avoidance.
+
+- Positions come from the SGP4 orbit model. As a general rule, not measured here, it is off by about a kilometer when the orbit was measured and by a few more kilometers for each day since, mostly in low orbit.
+- The model does not know about maneuvers made after the orbit was measured. The details panel shows how old each satellite's data is.
+- Running time far ahead of now makes positions less accurate.
+- Satellites the model cannot place are left off the map and counted under the legend.
+- "Active" is CelesTrak's judgment.
+
+## Development
+
+Node 22.18 or later is required. Local builds use the snapshot in `seed/`, so they never contact CelesTrak.
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+```bash
+npm test
+```
+
+Do not run `npm run fetch-data` repeatedly: each run is a CelesTrak request.

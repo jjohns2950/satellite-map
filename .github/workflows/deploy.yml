@@ -1,0 +1,71 @@
+name: Refresh and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */2 * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Runs queue rather than overlap, and a deploy in progress is never cancelled.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      built: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Tests run before the download so a broken commit cannot waste it.
+      - run: npm test
+      - uses: actions/configure-pages@v6
+        id: pages
+
+      # Schedule and manual runs: one CelesTrak request. Exits 1 on failure, which stops the job here.
+      - name: Fetch new data from CelesTrak
+        id: fetch
+        if: github.event_name != 'push'
+        run: node scripts/fetch-data.mjs
+
+      # Pushes never contact CelesTrak.
+      - name: Reuse live data
+        if: github.event_name == 'push'
+        run: node scripts/reuse-data.mjs
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+
+      # A skipped fetch builds nothing, so nothing is deployed and the last good site stays live.
+      - name: Build
+        if: github.event_name == 'push' || steps.fetch.outputs.status == 'updated'
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        id: upload
+        if: github.event_name == 'push' || steps.fetch.outputs.status == 'updated'
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

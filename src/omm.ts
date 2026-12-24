@@ -1,0 +1,71 @@
+import { csvParse } from 'd3-dsv';
+import { classify, type ClassId } from './classes.ts';
+
+const EARTH_RADIUS_KM = 6378.137;
+const MU = 398600.4418; // km^3/s^2
+
+/** One orbital-data row with its numeric fields converted. Field names follow the OMM standard. */
+export type Omm = {
+  OBJECT_NAME: string;
+  OBJECT_ID: string;
+  EPOCH: string;
+  NORAD_CAT_ID: number;
+  ELEMENT_SET_NO: number;
+  MEAN_MOTION: number;
+  ECCENTRICITY: number;
+  INCLINATION: number;
+  RA_OF_ASC_NODE: number;
+  ARG_OF_PERICENTER: number;
+  MEAN_ANOMALY: number;
+  BSTAR: number;
+  MEAN_MOTION_DOT: number;
+  MEAN_MOTION_DDOT: number;
+};
+
+/** Parses CelesTrak's OMM CSV. Catalog numbers are plain integers, so six digits need no special case. */
+export function parseOmmCsv(text: string): Omm[] {
+  return csvParse(text, (row): Omm => {
+    const num = (key: string) => Number(row[key] || NaN);
+    return {
+      OBJECT_NAME: (row.OBJECT_NAME ?? '').trim(),
+      OBJECT_ID: (row.OBJECT_ID ?? '').trim(),
+      EPOCH: row.EPOCH ?? '',
+      NORAD_CAT_ID: num('NORAD_CAT_ID'),
+      ELEMENT_SET_NO: num('ELEMENT_SET_NO'),
+      MEAN_MOTION: num('MEAN_MOTION'),
+      ECCENTRICITY: num('ECCENTRICITY'),
+      INCLINATION: num('INCLINATION'),
+      RA_OF_ASC_NODE: num('RA_OF_ASC_NODE'),
+      ARG_OF_PERICENTER: num('ARG_OF_PERICENTER'),
+      MEAN_ANOMALY: num('MEAN_ANOMALY'),
+      BSTAR: num('BSTAR'),
+      MEAN_MOTION_DOT: num('MEAN_MOTION_DOT'),
+      MEAN_MOTION_DDOT: num('MEAN_MOTION_DDOT'),
+    };
+  });
+}
+
+export const periodMinutes = (o: Omm) => 1440 / o.MEAN_MOTION;
+
+export function apogeeKm(o: Omm): number {
+  const n = (o.MEAN_MOTION * 2 * Math.PI) / 86400;
+  return Math.cbrt(MU / (n * n)) * (1 + o.ECCENTRICITY) - EARTH_RADIUS_KM;
+}
+
+export const classOf = (o: Omm): ClassId =>
+  classify({
+    noradId: o.NORAD_CAT_ID,
+    name: o.OBJECT_NAME,
+    eccentricity: o.ECCENTRICITY,
+    periodMin: periodMinutes(o),
+    apogeeKm: apogeeKm(o),
+  });
+
+/** EPOCH is UTC but carries no suffix, which Date would otherwise read as local time. */
+export const epochMs = (o: Omm) => Date.parse(o.EPOCH.endsWith('Z') ? o.EPOCH : `${o.EPOCH}Z`);
+
+/** The international designator starts with the launch year, for example 1998-067A. */
+export function launchYear(o: Omm): number | null {
+  const m = /^(\d{4})-/.exec(o.OBJECT_ID);
+  return m ? Number(m[1]) : null;
+}

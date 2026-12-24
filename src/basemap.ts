@@ -20,10 +20,12 @@ const OCEAN = '#0d1319';
 const LAND = '#303e4b';
 const OUTLINE = '#2a3642';
 const NIGHT = 'rgba(0, 0, 0, 0.36)';
-const RIVER = '#19232d';
+/** Red, green, blue and opacity on a screen of ordinary density. */
+type LineColor = readonly [r: number, g: number, b: number, opacity: number];
+const RIVER: LineColor = [13, 19, 25, 0.66];
 // Drawn over the night shading, so they read the same on both sides of it.
-const BORDER = 'rgba(168, 180, 192, 0.55)';
-const STATE_BORDER = 'rgba(168, 180, 192, 0.24)';
+const BORDER: LineColor = [168, 180, 192, 0.55];
+const STATE_BORDER: LineColor = [168, 180, 192, 0.24];
 
 const topology = landTopology as unknown as Topology<{ land: GeometryCollection }>;
 const land = feature(topology, topology.objects.land) as GeoPermissibleObjects;
@@ -101,7 +103,7 @@ export class BaseMap {
       const showsEdge = Math.PI * view.scale * xf(view.projection, Math.PI / 2) < view.width / 2;
       ctx.save();
       if (showsEdge) ctx.clip();
-      this.drawWaterAndLand(detail);
+      this.drawWaterAndLand(detail, dpr);
       ctx.restore();
     } else {
       trace(land);
@@ -111,7 +113,7 @@ export class BaseMap {
     trace(geoCircle().center([sunLon + 180, -sunLat]).radius(90).precision(2)());
     ctx.fillStyle = NIGHT;
     ctx.fill();
-    if (detail) this.drawBorders(detail);
+    if (detail) this.drawBorders(detail, dpr);
     drawGrid(ctx, view);
     trace(sphere);
     ctx.strokeStyle = OUTLINE;
@@ -125,14 +127,23 @@ export class BaseMap {
     if (cells) traceCells(this.ctx, this.view, cells, lineZoom(this.view.scale), kind);
   }
 
-  private drawWaterAndLand({ land, lakes, rivers }: MapDetail) {
+  /**
+   * Browsers draw a line one device pixel wide about eight times faster than any wider one. On a dense
+   * screen that is thin, so the line is made stronger to match.
+   */
+  private setLine([r, g, b, opacity]: LineColor, dpr: number) {
+    const { ctx } = this;
+    ctx.lineJoin = 'bevel';
+    ctx.lineWidth = Math.min(1, 1 / dpr);
+    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, opacity * Math.max(1, dpr) ** 0.85)})`;
+  }
+
+  private drawWaterAndLand({ land, lakes, rivers }: MapDetail, dpr: number) {
     const { ctx } = this;
     this.trace(land, 'area');
     ctx.fillStyle = LAND;
     ctx.fill();
-    ctx.lineJoin = 'bevel';
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = RIVER;
+    this.setLine(RIVER, dpr);
     this.trace(rivers, 'line');
     ctx.stroke();
     this.trace(lakes, 'area');
@@ -140,14 +151,12 @@ export class BaseMap {
     ctx.fill();
   }
 
-  private drawBorders({ borders, states }: MapDetail) {
+  private drawBorders({ borders, states }: MapDetail, dpr: number) {
     const { ctx } = this;
-    ctx.lineJoin = 'bevel';
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = STATE_BORDER;
+    this.setLine(STATE_BORDER, dpr);
     this.trace(states, 'line');
     ctx.stroke();
-    ctx.strokeStyle = BORDER;
+    this.setLine(BORDER, dpr);
     this.trace(borders, 'line');
     ctx.stroke();
     ctx.setLineDash([4, 3]);

@@ -120,38 +120,38 @@ export class BaseMap {
     this.names.draw(dpr);
   }
 
-  private trace(cells: readonly Cell[] | undefined, dashed = false) {
+  private trace(cells: readonly Cell[] | undefined, kind: 'area' | 'line' | 'dashed line') {
     this.ctx.beginPath();
-    if (cells) traceCells(this.ctx, this.view, cells, lineZoom(this.view.scale), dashed);
+    if (cells) traceCells(this.ctx, this.view, cells, lineZoom(this.view.scale), kind);
   }
 
   private drawWaterAndLand({ land, lakes, rivers }: MapDetail) {
     const { ctx } = this;
-    this.trace(land);
+    this.trace(land, 'area');
     ctx.fillStyle = LAND;
     ctx.fill();
-    ctx.lineJoin = 'round';
+    ctx.lineJoin = 'bevel';
     ctx.lineWidth = 1;
     ctx.strokeStyle = RIVER;
-    this.trace(rivers);
+    this.trace(rivers, 'line');
     ctx.stroke();
-    this.trace(lakes);
+    this.trace(lakes, 'area');
     ctx.fillStyle = OCEAN;
     ctx.fill();
   }
 
   private drawBorders({ borders, states }: MapDetail) {
     const { ctx } = this;
-    ctx.lineJoin = 'round';
+    ctx.lineJoin = 'bevel';
     ctx.lineWidth = 1;
     ctx.strokeStyle = STATE_BORDER;
-    this.trace(states);
+    this.trace(states, 'line');
     ctx.stroke();
     ctx.strokeStyle = BORDER;
-    this.trace(borders);
+    this.trace(borders, 'line');
     ctx.stroke();
     ctx.setLineDash([4, 3]);
-    this.trace(borders, true);
+    this.trace(borders, 'dashed line');
     ctx.stroke();
     ctx.setLineDash([]);
   }

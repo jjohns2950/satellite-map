@@ -101,14 +101,28 @@ export function placesInView(view: View, west: number, row: number): number[] {
   return (rel + CELL > 180 ? [rel, rel - 360] : [rel]).filter(inView).map((left) => left - west);
 }
 
-/** Adds every cell in view to the current path, up to a min_zoom. */
-export function traceCells(ctx: CanvasRenderingContext2D, view: View, cells: readonly Cell[], maxZoom: number, dashed = false) {
+/** Which side of the screen a point is off, as bits, with room for the width of a line. */
+const offScreen = (view: View, x: number, y: number) =>
+  (x < -2 ? 1 : x > view.width + 2 ? 2 : 0) | (y < -2 ? 4 : y > view.height + 2 ? 8 : 0);
+
+/**
+ * Adds every cell in view to the current path, up to a min_zoom. Stroking is slow, so parts of a line that
+ * are off screen are left out. Areas need their whole outline, and dashes would creep along if a line
+ * began at the edge of the screen.
+ */
+export function traceCells(
+  ctx: CanvasRenderingContext2D,
+  view: View,
+  cells: readonly Cell[],
+  maxZoom: number,
+  kind: 'area' | 'line' | 'dashed line',
+) {
   const { xs, ys } = tableFor(view.projection);
   const { cx, cy, scale } = view;
   const k = (scale * RAD) / UNITS;
   for (const cell of cells) {
     if (cell.min > maxZoom) break;
-    if (cell.dashed !== dashed) continue;
+    if (cell.dashed !== (kind === 'dashed line')) continue;
     for (const shift of placesInView(view, cell.west, cell.row)) {
       if (typeof cell.outlines === 'string') cell.outlines = decode(cell.outlines, cell.west, cell.row);
       const { x, y, ends } = cell.outlines;
@@ -117,15 +131,27 @@ export function traceCells(ctx: CanvasRenderingContext2D, view: View, cells: rea
       for (const end of ends) {
         let lastX = Infinity;
         let lastY = Infinity;
+        let lastOff = 0;
+        let isPenDown = false;
         for (const first = i; i < end; i++) {
           const row = y[i] + 90 * UNITS;
           const px = cx + k * (x[i] + dx) * xs[row];
           const py = cy - scale * ys[row];
-          if (i === first) ctx.moveTo(px, py);
-          else if (i < end - 1 && Math.abs(px - lastX) < MIN_STEP_PX && Math.abs(py - lastY) < MIN_STEP_PX) continue;
-          else ctx.lineTo(px, py);
+          const isEnd = i === first || i === end - 1;
+          if (!isEnd && Math.abs(px - lastX) < MIN_STEP_PX && Math.abs(py - lastY) < MIN_STEP_PX) continue;
+          const off = kind === 'line' ? offScreen(view, px, py) : 0;
+          if (i > first) {
+            if (off & lastOff) {
+              isPenDown = false;
+            } else {
+              if (!isPenDown) ctx.moveTo(lastX, lastY);
+              ctx.lineTo(px, py);
+              isPenDown = true;
+            }
+          }
           lastX = px;
           lastY = py;
+          lastOff = off;
         }
       }
     }

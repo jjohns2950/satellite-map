@@ -18,13 +18,13 @@ const make = (zoom: number, lon: number, lat: number, projection: View['projecti
 };
 
 /** Collects a traced path as lists of points. */
-function trace(v: View, cells: Cell[], maxZoom = Infinity, dashed = false) {
+function trace(v: View, cells: Cell[], maxZoom = Infinity, kind: Parameters<typeof traceCells>[4] = 'area') {
   const paths: [number, number][][] = [];
   const ctx = {
     moveTo: (x: number, y: number) => paths.push([[x, y]]),
     lineTo: (x: number, y: number) => paths.at(-1)!.push([x, y]),
   };
-  traceCells(ctx as unknown as CanvasRenderingContext2D, v, cells, maxZoom, dashed);
+  traceCells(ctx as unknown as CanvasRenderingContext2D, v, cells, maxZoom, kind);
   return paths;
 }
 
@@ -100,6 +100,28 @@ describe('map pieces', () => {
     expect(count(40)).toBeLessThan(total / 20);
   });
 
+  it('leaves out the parts of a line that are off screen, and nothing that shows', () => {
+    const segments = (paths: [number, number][][]) =>
+      paths.flatMap((path) => path.slice(1).map((to, i) => [path[i], to].flat().map((n) => n.toFixed(3)).join()));
+    const xy = (segment: string) => segment.split(',').map(Number);
+    for (const layer of ['states', 'rivers', 'borders']) {
+      const cells = readCells(FILES['map-10x'][layer]);
+      for (const zoom of [10, 40]) {
+        for (const [lon, lat] of [[5, 49], [-76, 39.5], [179, 67]]) {
+          const v = make(zoom, lon, lat);
+          const all = segments(trace(v, cells, Infinity, 'area'));
+          const drawn = new Set(segments(trace(v, cells, Infinity, 'line')));
+          const known = new Set(all);
+          expect([...drawn].filter((segment) => !known.has(segment))).toEqual([]);
+          const shows = ([x0, y0, x1, y1]: number[]) =>
+            Math.max(x0, x1) >= 0 && Math.min(x0, x1) <= v.width && Math.max(y0, y1) >= 0 && Math.min(y0, y1) <= v.height;
+          expect(all.filter((segment) => shows(xy(segment)) && !drawn.has(segment))).toEqual([]);
+          if (zoom === 40 && layer === 'states' && lon === 5) expect(drawn.size).toBeLessThan(all.length / 2);
+        }
+      }
+    }
+  });
+
   it('draws a cell on both sides of the map when the edge cuts through it', () => {
     const cell: Cell[] = [{ west: -180, row: 9, min: 0, dashed: false, outlines: 'AAgfAAgfAA' }];
     const v = new View();
@@ -115,7 +137,7 @@ describe('map pieces', () => {
     const v = make(5, 5, 5);
     const cells = [line(2, false), line(2, true), line(6, false)];
     expect(trace(v, cells, 5)).toHaveLength(1);
-    expect(trace(v, cells, 5, true)).toHaveLength(1);
+    expect(trace(v, cells, 5, 'dashed line')).toHaveLength(1);
     expect(trace(v, cells, 7)).toHaveLength(2);
   });
 

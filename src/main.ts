@@ -212,8 +212,12 @@ function showDetail(omm: Omm) {
   rows.period.textContent = period < 180 ? `${period.toFixed(1)} min` : `${(period / 60).toFixed(2)} h`;
   rows.launch.textContent = String(launchYear(omm) ?? 'unknown');
   $('panel').hidden = false;
+  layout(); // the panel may now cover part of the map
   updateSelected(true);
-  if (isNew && centerNext && selected.position) view.centerOn(...selected.position);
+  if (isNew && selected.position) {
+    if (centerNext) view.centerOn(...selected.position);
+    else view.reveal(...selected.position);
+  }
   if (isNew && centerNext) $('p-name').focus();
   centerNext = false;
 }
@@ -376,8 +380,18 @@ for (const button of projectionButtons) {
 }
 showProjection();
 
-$('zoom-in').onclick = () => view.zoomBy(1.5);
-$('zoom-out').onclick = () => view.zoomBy(1 / 1.5);
+/** Where the selected satellite is on screen, or null if there is none or it is out of view. */
+function selectedPoint(): [x: number, y: number] | null {
+  if (!selected?.position) return null;
+  const point = view.project(...selected.position);
+  return view.isClear(...point) ? point : null;
+}
+
+/** Zooms around the selected satellite so it stays put, or around the middle of the map. */
+const zoomStep = (factor: number) => view.zoomBy(factor, ...(selectedPoint() ?? []));
+
+$('zoom-in').onclick = () => zoomStep(1.5);
+$('zoom-out').onclick = () => zoomStep(1 / 1.5);
 $('reset').onclick = () => view.reset();
 
 satsCanvas.onkeydown = (e) => {
@@ -387,9 +401,9 @@ satsCanvas.onkeydown = (e) => {
     ArrowRight: () => view.pan(-step, 0),
     ArrowUp: () => view.pan(0, step),
     ArrowDown: () => view.pan(0, -step),
-    '+': () => view.zoomBy(1.3),
-    '=': () => view.zoomBy(1.3),
-    '-': () => view.zoomBy(1 / 1.3),
+    '+': () => zoomStep(1.3),
+    '=': () => zoomStep(1.3),
+    '-': () => zoomStep(1 / 1.3),
     '0': () => view.reset(),
   };
   if (e.ctrlKey || e.metaKey || e.altKey || !actions[e.key]) return;
@@ -438,7 +452,8 @@ satsCanvas.onpointermove = (e) => {
     const after = pinch();
     moved += 10; // a pinch is never a click
     view.pan(after.x - before.x, after.y - before.y, before.x, before.y);
-    if (before.d > 0) view.zoomBy(after.d / before.d, after.x, after.y);
+    // With a satellite selected and in view, pinch around it rather than around the fingers.
+    if (before.d > 0) view.zoomBy(after.d / before.d, ...(selectedPoint() ?? ([after.x, after.y] as const)));
   }
 };
 
@@ -500,7 +515,12 @@ function layout() {
   const bar = $('bar').offsetHeight;
   document.documentElement.style.setProperty('--bar-height', `${bar}px`);
   if (narrow && isFirstLayout) $<HTMLDetailsElement>('legend').open = false;
-  view.resize(innerWidth, innerHeight, narrow ? 128 : 0, bar);
+  const top = narrow ? 128 : 0;
+  if (view.width !== innerWidth || view.height !== innerHeight || view.top !== top || view.bottom !== bar) {
+    view.resize(innerWidth, innerHeight, top, bar);
+  }
+  const details = $('panel').offsetHeight;
+  view.setCover(narrow && details > 0 ? details + 8 : 0);
   if (isFirstLayout) view.reset();
   isFirstLayout = false;
   measurePanels();
@@ -508,7 +528,7 @@ function layout() {
 addEventListener('resize', layout);
 new ResizeObserver(layout).observe($('bar'));
 
-const panelObserver = new ResizeObserver(measurePanels);
+const panelObserver = new ResizeObserver(layout);
 for (const el of panelEls) panelObserver.observe(el);
 layout();
 

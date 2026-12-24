@@ -58,15 +58,6 @@ export class SatLayer {
     this.sy = new Float32Array(catalog.ids.length).fill(NaN);
   }
 
-  private toScreen(lonDeg: number, latDeg: number): [number, number] {
-    const { view } = this;
-    let l = lonDeg * RAD - view.centerLon;
-    if (l > Math.PI) l -= TWO_PI;
-    else if (l < -Math.PI) l += TWO_PI;
-    const phi = latDeg * RAD;
-    return [view.cx + view.scale * l * xf(view.projection, phi), view.cy - view.scale * yf(view.projection, phi)];
-  }
-
   draw(frame: { a: Frame; b: Frame; f: number } | null, selection: Selection | null, dpr: number) {
     const { ctx, canvas, view, sx, sy } = this;
     const w = Math.round(view.width * dpr);
@@ -137,7 +128,7 @@ export class SatLayer {
       this.label('ISS', sx[this.issIndex], sy[this.issIndex], 6);
     }
     if (selection?.position) {
-      const [px, py] = this.toScreen(...selection.position);
+      const [px, py] = view.project(...selection.position);
       ctx.fillStyle = CLASSES[selection.classIndex].color;
       ctx.beginPath();
       ctx.arc(px, py, 3, 0, TWO_PI);

@@ -100,6 +100,11 @@ export class View {
   /** Vertical space kept clear for controls when the map fits on screen. */
   top = 0;
   bottom = 0;
+  /**
+   * Extra height hidden at the bottom while the details panel is open on a phone. Unlike `bottom`
+   * it does not change the map's size, so opening the panel never rescales the map.
+   */
+  cover = 0;
   /** Bumped on every change, so the base map knows when to redraw. */
   version = 0;
 
@@ -135,17 +140,54 @@ export class View {
     this.clamp();
   }
 
+  /** Changes the hidden height, leaving the map where it is unless that would uncover its edge. */
+  setCover(cover: number) {
+    // Always leave a usable strip of map, however short the screen.
+    const next = Math.max(0, Math.min(cover, this.height - this.top - this.bottom - 100));
+    if (next === this.cover) return;
+    this.cover = next;
+    this.clamp();
+  }
+
+  /** Lowest point of the map that nothing covers. */
+  private get clearBottom() {
+    return this.height - this.bottom - this.cover;
+  }
+
   private get midY() {
-    return (this.top + this.height - this.bottom) / 2;
+    return (this.top + this.clearBottom) / 2;
   }
 
   private clamp() {
     const half = this.scale * yf(this.projection, HALF_PI);
-    const lo = this.height - this.bottom - half;
+    const lo = this.clearBottom - half;
     const hi = this.top + half;
     this.cy = lo > hi ? this.midY : Math.min(hi, Math.max(lo, this.cy));
     this.centerLon = (wrap180((this.centerLon * 180) / Math.PI) * Math.PI) / 180;
     this.version++;
+  }
+
+  /** Screen position of a place given in degrees. */
+  project(lonDeg: number, latDeg: number): [x: number, y: number] {
+    const lambda = (wrap180(lonDeg - (this.centerLon * 180) / Math.PI) * Math.PI) / 180;
+    const phi = (latDeg * Math.PI) / 180;
+    return [
+      this.cx + this.scale * lambda * xf(this.projection, phi),
+      this.cy - this.scale * yf(this.projection, phi),
+    ];
+  }
+
+  /** Whether a screen point is on the part of the map that nothing covers. */
+  isClear(x: number, y: number) {
+    return x >= 0 && x <= this.width && y >= this.top && y <= this.clearBottom;
+  }
+
+  /** Moves the map just enough to bring a place, given in degrees, into the clear part of the screen. */
+  reveal(lonDeg: number, latDeg: number, margin = 28) {
+    const [x, y] = this.project(lonDeg, latDeg);
+    const dx = Math.min(this.width - margin, Math.max(margin, x)) - x;
+    const dy = Math.min(this.clearBottom - margin, Math.max(this.top + margin, y)) - y;
+    if (Math.hypot(dx, dy) > 0.01) this.pan(dx, dy, x, y);
   }
 
   /** Longitude relative to the view center, and latitude, under a screen point (radians). */

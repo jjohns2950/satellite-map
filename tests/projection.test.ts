@@ -115,4 +115,56 @@ describe('view', () => {
     v.pan(0, -1e6);
     expect(v.cy + v.scale * yf(v.projection, Math.PI / 2)).toBeGreaterThanOrEqual(820 - 0.001);
   });
+
+  describe('on a phone with the details panel open', () => {
+    const phone = () => {
+      const v = new View();
+      v.resize(390, 844, 128, 164);
+      v.reset();
+      return v;
+    };
+
+    it('does not rescale or move the map when the panel opens', () => {
+      const v = phone();
+      v.zoomBy(2);
+      const before = [v.scale, v.cy, v.centerLon];
+      v.setCover(200);
+      expect([v.scale, v.cy, v.centerLon]).toEqual(before);
+    });
+
+    it('reveals a satellite the panel would cover, moving no more than needed', () => {
+      const v = phone();
+      v.setCover(200);
+      const [x0, y0] = v.project(20, -60);
+      expect(v.isClear(x0, y0)).toBe(false);
+      v.reveal(20, -60);
+      const [x, y] = v.project(20, -60);
+      expect(v.isClear(x, y)).toBe(true);
+      expect(x).toBeCloseTo(x0, 6);
+      expect(y).toBeCloseTo(844 - 164 - 200 - 28, 6);
+      const version = v.version;
+      v.reveal(20, -60);
+      expect(v.version).toBe(version);
+    });
+
+    it.each([[0, 0], [130, 51], [-75, -51], [179.9, 80], [-179.9, -85]])(
+      'keeps %d, %d in view while zooming around it',
+      (lon, lat) => {
+        const v = phone();
+        v.setCover(200);
+        v.centerOn(lon, lat);
+        for (const factor of [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]) {
+          v.zoomBy(factor, ...v.project(lon, lat));
+          expect(v.isClear(...v.project(lon, lat))).toBe(true);
+        }
+      },
+    );
+
+    it('always leaves some map showing on a short screen', () => {
+      const v = new View();
+      v.resize(700, 420, 128, 150);
+      v.setCover(400);
+      expect(v.isClear(350, 128 + 50)).toBe(true);
+    });
+  });
 });

@@ -239,7 +239,7 @@ let showSiblings = true;
 function updateLaunch() {
   const index = selected && catalog ? catalog.ids.indexOf(selected.id) : -1;
   const siblings = catalog ? siblingsOf(catalog.launches, index) : [];
-  const text = launchText(catalog?.launches[index] ?? null, siblings.length);
+  const text = selected ? launchText(selected.omm, siblings.length) : '';
   $('launch').hidden = siblings.length === 0;
   $('launch').textContent = text;
   $('launch').setAttribute('aria-pressed', String(showSiblings));

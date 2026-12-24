@@ -71,12 +71,18 @@ describe('launch siblings', () => {
 
 describe('launch text in the details', () => {
   it('counts the siblings', () => {
-    expect(launchText('2022-053', 44)).toBe('Launch siblings: 44');
-    expect(launchText('2021-035', 0)).toBe('Launch siblings: 0');
+    expect(launchText(byId(52656), 44)).toBe('Launch siblings: 44');
+    expect(launchText(byId(TIANHE), 0)).toBe('Launch siblings: 0');
+    expect(launchText(byId(ISS), 0)).toBe('Launch siblings: 0');
+  });
+
+  it('says where a satellite released from the ISS came from', () => {
+    const KNACKSAT_2 = 67683;
+    expect(launchText(byId(KNACKSAT_2), 0)).toBe('Released from ISS');
   });
 
   it('does not claim a number when the launch is unknown', () => {
-    expect(launchText(null, 0)).toBe('Launch siblings: unknown');
+    expect(launchText({ ...byId(ISS), OBJECT_ID: '' }, 0)).toBe('Launch siblings: unknown');
   });
 });
 

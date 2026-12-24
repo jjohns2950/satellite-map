@@ -68,7 +68,7 @@ export const epochMs = (o: Omm) => Date.parse(o.EPOCH.endsWith('Z') ? o.EPOCH : 
  * Satellites released from the ISS carry its designator, 1998-067, with other piece letters. They went up
  * years later, on launches the data does not give.
  */
-const isReleasedFromIss = (o: Omm) => /^1998-067(?!A$)/.test(o.OBJECT_ID);
+export const isReleasedFromIss = (o: Omm) => /^1998-067(?!A$)/.test(o.OBJECT_ID);
 
 /** The launch part of the international designator: 2022-053 for 2022-053A. Null if the launch is unknown. */
 export const launchId = (o: Omm): string | null =>

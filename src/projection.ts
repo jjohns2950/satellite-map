@@ -104,15 +104,16 @@ export class View {
   version = 0;
 
   static readonly MAX_ZOOM = 40;
+  /** Room above and below the whole map for longitude labels. */
+  static readonly PAD_Y = 20;
 
   get cx() {
     return this.width / 2;
   }
 
   get fitScale() {
-    const pad = 12;
-    const w = this.width - 2 * pad;
-    const h = this.height - this.top - this.bottom - 2 * pad;
+    const w = this.width - 2 * 12;
+    const h = this.height - this.top - this.bottom - 2 * View.PAD_Y;
     return Math.max(10, Math.min(w / (2 * Math.PI * xf(this.projection, 0)), h / (2 * yf(this.projection, HALF_PI))));
   }
 
@@ -122,7 +123,7 @@ export class View {
 
   /** Zoom at which the map fills most of a tall, narrow screen instead of a thin strip across it. */
   get homeZoom() {
-    const h = this.height - this.top - this.bottom - 24;
+    const h = this.height - this.top - this.bottom - 2 * View.PAD_Y;
     const fill = h / (2 * this.fitScale * yf(this.projection, HALF_PI));
     return fill > 1.4 ? Math.min(fill * 0.9, 2.4) : 1;
   }

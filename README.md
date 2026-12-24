@@ -8,6 +8,7 @@ This site shows the live position of every active satellite, about 17,000 of the
 - The legend filters by class and counts the satellites in each. Search takes a name or a NORAD catalog number.
 - Clicking a satellite shows its altitude, speed, position and orbit, plus its path over the ground for the last orbit (dashed) and the next one (solid).
 - Time runs at 1x, 10x or 60x. "Live" returns to now. The darker area of the map is night.
+- Latitude and longitude lines are labeled in degrees at the map's edges, and get closer together as you zoom in.
 - Keyboard: arrow keys pan, `+` and `-` zoom, `0` resets, `Esc` closes the details.
 
 The first matching rule sets the class:

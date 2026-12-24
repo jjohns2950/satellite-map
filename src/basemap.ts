@@ -1,7 +1,6 @@
 import {
   geoCircle,
   geoEquirectangular,
-  geoGraticule10,
   geoNaturalEarth1,
   geoPath,
   type GeoPermissibleObjects,
@@ -9,21 +8,20 @@ import {
 import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import landTopology from 'world-atlas/land-110m.json';
+import { drawGrid } from './graticule.ts';
 import { subsolarPoint, wrap180 } from './orbit.ts';
 import type { View } from './projection.ts';
 
 const OCEAN = '#0d1319';
 const LAND = '#303e4b';
-const GRATICULE = '#19222b';
 const OUTLINE = '#2a3642';
 const NIGHT = 'rgba(0, 0, 0, 0.36)';
 
 const topology = landTopology as unknown as Topology<{ land: GeometryCollection }>;
 const land = feature(topology, topology.objects.land) as GeoPermissibleObjects;
-const graticule = geoGraticule10();
 const sphere: GeoPermissibleObjects = { type: 'Sphere' };
 
-/** Land, graticule and night. Redraws only when the view changes or the night edge moves visibly. */
+/** Land, grid lines and night. Redraws only when the view changes or the night edge moves visibly. */
 export class BaseMap {
   private readonly ctx: CanvasRenderingContext2D;
   private drawnVersion = -1;
@@ -70,18 +68,16 @@ export class BaseMap {
     trace(sphere);
     ctx.fillStyle = OCEAN;
     ctx.fill();
-    trace(graticule);
-    ctx.strokeStyle = GRATICULE;
-    ctx.lineWidth = 1;
-    ctx.stroke();
     trace(land);
     ctx.fillStyle = LAND;
     ctx.fill();
     trace(geoCircle().center([sunLon + 180, -sunLat]).radius(90).precision(2)());
     ctx.fillStyle = NIGHT;
     ctx.fill();
+    drawGrid(ctx, view);
     trace(sphere);
     ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 1;
     ctx.stroke();
   }
 }

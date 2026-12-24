@@ -482,8 +482,18 @@ function updateTip() {
 
 // ---------------------------------------------------------------- layout and drawing
 
+/** Set when something other than time or the view changes what should be on screen. */
+let dirty = true;
 let pixelRatio = 1;
 let isFirstLayout = true;
+
+/** Opening, closing or moving a panel moves the degree labels beside it. */
+const panelEls = [$('side'), $('panel')];
+function measurePanels() {
+  layer.panels = panelEls.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+  dirty = true;
+}
+
 function layout() {
   pixelRatio = window.devicePixelRatio || 1;
   const narrow = innerWidth <= 720;
@@ -493,13 +503,15 @@ function layout() {
   view.resize(innerWidth, innerHeight, narrow ? 128 : 0, bar);
   if (isFirstLayout) view.reset();
   isFirstLayout = false;
+  measurePanels();
 }
 addEventListener('resize', layout);
 new ResizeObserver(layout).observe($('bar'));
+
+const panelObserver = new ResizeObserver(measurePanels);
+for (const el of panelEls) panelObserver.observe(el);
 layout();
 
-/** Set when something other than time or the view changes what should be on screen. */
-let dirty = true;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let lastStep = -1;
 let lastVersion = -1;

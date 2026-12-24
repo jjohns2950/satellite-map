@@ -1,5 +1,6 @@
 import { CLASSES, CLASS_INDEX, ISS_ID } from './classes.ts';
 import type { Frame } from './feed.ts';
+import { drawGridLabels, type Panel } from './graticule.ts';
 import type { LonLat } from './orbit.ts';
 import { geodeticLat, splitAtEdge, xf, yf, type View } from './projection.ts';
 import type { Catalog } from './protocol.ts';
@@ -22,10 +23,12 @@ export interface Selection {
   ahead: LonLat[];
 }
 
-/** Every satellite, plus the selected one's track. Redraws every frame. */
+/** Every satellite, the selected one's track, and all labels. Redraws every frame. */
 export class SatLayer {
   /** Class indexes the legend has switched off. */
   readonly hidden = new Set<number>();
+  /** Open panels that map labels should stay clear of. */
+  panels: Panel[] = [];
   private readonly ctx: CanvasRenderingContext2D;
   private catalog: Catalog | null = null;
   /** Satellite indexes grouped by class, in draw order. */
@@ -128,6 +131,7 @@ export class SatLayer {
       if (round) ctx.fill();
     });
     ctx.globalAlpha = 1;
+    drawGridLabels(ctx, view, this.panels); // above the dots, which would otherwise cover the text
 
     if (this.issIndex >= 0 && selection?.id !== ISS_ID && Number.isFinite(sx[this.issIndex])) {
       this.label('ISS', sx[this.issIndex], sy[this.issIndex], 6);

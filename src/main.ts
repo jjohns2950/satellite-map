@@ -6,6 +6,7 @@ import { PositionFeed, search, type SearchHit } from './feed.ts';
 import { ageText, dataAge, lat, lon } from './format.ts';
 import { classOf, epochMs, launchYear, periodMinutes, type Omm } from './omm.ts';
 import { groundTrack, stateAt, toSatrec } from './orbit.ts';
+import { Press } from './press.ts';
 import { View, type ProjectionName } from './projection.ts';
 import type { Catalog, FromWorker, ToWorker } from './protocol.ts';
 import { SatLayer, type Selection } from './satlayer.ts';
@@ -417,7 +418,7 @@ addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- pointer: hover, click, drag, pinch
 
 const pointers = new Map<number, { x: number; y: number }>();
-let moved = 0;
+const press = new Press();
 let hover: { x: number; y: number } | null = null;
 const tip = $('tip');
 
@@ -429,7 +430,7 @@ const pinch = () => {
 satsCanvas.onpointerdown = (e) => {
   if (e.button !== 0) return;
   satsCanvas.setPointerCapture(e.pointerId);
-  if (pointers.size === 0) moved = 0;
+  if (pointers.size === 0) press.start(e.clientX, e.clientY, e.pointerType);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 };
 
@@ -440,8 +441,8 @@ satsCanvas.onpointermove = (e) => {
   if (pointers.size === 1) {
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
-    moved += Math.hypot(dx, dy);
-    if (moved > 4) {
+    press.move(e.clientX, e.clientY);
+    if (press.dragging) {
       satsCanvas.classList.add('dragging');
       view.pan(dx, dy, p.x, p.y);
     }
@@ -450,7 +451,7 @@ satsCanvas.onpointermove = (e) => {
     const before = pinch();
     Object.assign(p, { x: e.clientX, y: e.clientY });
     const after = pinch();
-    moved += 10; // a pinch is never a click
+    press.dragging = true; // a pinch is never a click
     view.pan(after.x - before.x, after.y - before.y, before.x, before.y);
     // With a satellite selected and in view, pinch around it rather than around the fingers.
     if (before.d > 0) view.zoomBy(after.d / before.d, ...(selectedPoint() ?? ([after.x, after.y] as const)));
@@ -460,7 +461,7 @@ satsCanvas.onpointermove = (e) => {
 satsCanvas.onpointerup = (e) => {
   if (!pointers.delete(e.pointerId) || pointers.size > 0) return;
   satsCanvas.classList.remove('dragging');
-  if (moved > 4) return;
+  if (press.dragging) return;
   const index = layer.hit(e.clientX, e.clientY, e.pointerType === 'mouse' ? 8 : 20);
   if (index >= 0 && catalog) select(catalog.ids[index]);
   else deselect();

@@ -21,8 +21,6 @@ export interface Selection {
   ahead: LonLat[];
 }
 
-/** The satellite a click picks, plus the others to offer in case the crowd hid the one that was meant. */
-const NEARBY_LIMIT = 21;
 /** How much nearer, in pixels, a Starlink must be to come before a dot that is drawn on top of it. */
 const STARLINK_HANDICAP = 2;
 /** Launch siblings are drawn at least this many pixels across, and everything else at this share of its opacity. */
@@ -30,7 +28,7 @@ const SIBLING_SIZE = 5;
 const DIMMED = 0.25;
 
 /**
- * Indexes of the satellites within `radius` of a screen point, nearest first. NaN positions are skipped.
+ * Index of the satellite nearest a screen point and within `radius` of it, or -1. NaN positions are skipped.
  * `onTop` lists the ones drawn above the rest, so a Starlink among them needs no handicap.
  */
 export function nearest(
@@ -41,20 +39,21 @@ export function nearest(
   py: number,
   radius: number,
   onTop: readonly number[] = [],
-): number[] {
-  const found: { i: number; score: number }[] = [];
+): number {
+  let best = -1;
+  let bestScore = Infinity;
   for (let i = 0; i < sx.length; i++) {
     const dx = sx[i] - px;
     const dy = sy[i] - py;
     const d2 = dx * dx + dy * dy;
     if (!(d2 <= radius * radius)) continue;
     const isUnderneath = classes[i] === CLASS_INDEX.starlink && !onTop.includes(i);
-    found.push({ i, score: Math.sqrt(d2) + (isUnderneath ? STARLINK_HANDICAP : 0) });
+    const score = Math.sqrt(d2) + (isUnderneath ? STARLINK_HANDICAP : 0);
+    if (score >= bestScore) continue;
+    bestScore = score;
+    best = i;
   }
-  return found
-    .sort((a, b) => a.score - b.score)
-    .slice(0, NEARBY_LIMIT)
-    .map((f) => f.i);
+  return best;
 }
 
 /** Every satellite, the selected one's track, and all labels. Redraws every frame. */
@@ -266,9 +265,9 @@ export class SatLayer {
     ctx.setLineDash([]);
   }
 
-  /** Indexes of the drawn satellites within reach of a screen point, nearest first. */
-  near(px: number, py: number, radius: number): number[] {
-    if (!this.catalog) return [];
+  /** Index of the drawn satellite a click at a screen point would pick, or -1. */
+  hit(px: number, py: number, radius: number): number {
+    if (!this.catalog) return -1;
     return nearest(this.sx, this.sy, this.catalog.classes, px, py, radius, this.highlight?.siblings);
   }
 }

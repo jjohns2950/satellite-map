@@ -233,6 +233,7 @@ h1 {
   flex-direction: column;
   width: 268px;
   max-height: calc(100% - var(--bar-height, 80px) - 24px);
+  overflow-y: auto;
   padding-bottom: 8px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -281,6 +282,11 @@ dd {
   font-variant-numeric: tabular-nums;
 }
 
+/* A launch number such as 2022-053 would otherwise break at its hyphen on a phone. */
+.whole {
+  white-space: nowrap;
+}
+
 #launch {
   margin: 8px 10px 2px;
   padding: 4px 8px;
@@ -318,66 +324,6 @@ dd {
 
 .key.ahead {
   margin-left: 10px;
-}
-
-#nearby {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  margin-top: 8px;
-  border-top: 1px solid var(--line);
-}
-
-h3 {
-  padding: 6px 10px 4px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-#nearby-list {
-  max-height: 196px;
-  overflow-y: auto;
-  padding: 0;
-  list-style: none;
-}
-
-#nearby-list button {
-  display: grid;
-  grid-template-columns: 14px 1fr auto;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  height: 28px;
-  padding: 0 10px;
-  text-align: left;
-}
-
-#nearby-list button:focus-visible {
-  outline-offset: -2px; /* the list clips anything outside a row */
-}
-
-#nearby-list button:hover,
-#nearby-list [aria-current] {
-  background: var(--active);
-}
-
-#nearby-list i {
-  justify-self: center;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-#nearby-list span:nth-child(2) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#nearby-list .num {
-  color: var(--muted);
 }
 
 /* Time, view and credits */
@@ -519,61 +465,23 @@ footer {
     left: 8px;
     right: 8px;
     bottom: calc(var(--bar-height, 150px) + 8px);
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-rows: auto auto auto auto minmax(54px, 1fr);
     width: auto;
     /* Below the search box, with at least a strip of map between. Shorter phones scroll the panel. */
     max-height: calc(100% - var(--bar-height, 150px) - 8px - 128px - 64px);
-    overflow-y: auto;
-  }
-
-  #panel:has(#nearby[hidden]) {
-    grid-template-rows: none;
-  }
-
-  #panel header,
-  #p-list,
-  #launch,
-  #launch-alone,
-  #nearby-list {
-    grid-column: 1 / -1;
   }
 
   #launch {
     min-height: 36px;
   }
 
-  /* Puts the list's title beside the note about the track, and the list below both. */
-  #nearby {
-    display: contents;
-  }
-
-  /* Two columns and part of a third row, which shows there is more to scroll to. */
-  #nearby-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    max-height: 92px;
-    margin-top: 6px;
-    border-top: 1px solid var(--line);
-  }
-
-  #nearby-list li {
-    min-width: 0;
-  }
-
-  #nearby-list button {
-    grid-template-columns: 14px 1fr;
-    height: 36px;
-  }
-
-  #nearby-list .num {
-    display: none; /* no room; the details above show it */
-  }
-
+  /* The right column holds the longest row, the launch number. */
   #p-list {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 7fr 8fr;
+  }
+
+  #p-list div {
+    gap: 6px;
   }
 
   #p-close {

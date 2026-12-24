@@ -6,7 +6,7 @@ import { DetailStore } from './detail.ts';
 import { PositionFeed, search, type SearchHit } from './feed.ts';
 import { ageText, dataAge, lat, launchText, lon } from './format.ts';
 import type { Box } from './graticule.ts';
-import { classOf, epochMs, launchYear, periodMinutes, siblingsOf, type Omm } from './omm.ts';
+import { classOf, epochMs, launchId, launchYear, periodMinutes, siblingsOf, type Omm } from './omm.ts';
 import { groundTrack, stateAt, toSatrec } from './orbit.ts';
 import { Press } from './press.ts';
 import { View, type ProjectionName } from './projection.ts';
@@ -77,7 +77,6 @@ function loaded(key: string, next: Catalog) {
   feed.clear();
   feed.restart(clock.now(), clock.speed);
   $('status').hidden = true;
-  setNearby(nearby.filter((id) => next.ids.includes(id)));
   if (selected) {
     if (next.ids.includes(selected.id)) send({ type: 'detail', id: selected.id });
     else deselect();
@@ -167,7 +166,6 @@ function deselect() {
   selected = null;
   wantedId = null;
   updateLaunch();
-  setNearby([]);
   $('panel').hidden = true;
   dirty = true;
   if (hadFocus) satsCanvas.focus();
@@ -184,7 +182,8 @@ const rows = Object.fromEntries(
       ['lon', 'Longitude'],
       ['incl', 'Inclination'],
       ['period', 'Period'],
-      ['launch', 'Launch year'],
+      ['year', 'Launch year'],
+      ['launch', 'Launch number'],
       ['age', 'Data age'],
     ] as const
   ).map(([key, label]) => {
@@ -195,6 +194,7 @@ const rows = Object.fromEntries(
     return [key, dd];
   }),
 ) as Record<string, HTMLElement>;
+rows.launch.className = 'whole';
 
 function showDetail(omm: Omm) {
   const id = omm.NORAD_CAT_ID;
@@ -213,15 +213,16 @@ function showDetail(omm: Omm) {
     trackTime: NaN,
   };
   $('p-name').textContent = omm.OBJECT_NAME;
-  markNearby();
   updateLaunch();
   rows.id.textContent = String(id);
   rows.class.textContent = CLASSES[classIndex].label;
   rows.incl.textContent = `${omm.INCLINATION.toFixed(2)}°`;
   const period = periodMinutes(omm);
   rows.period.textContent = period < 180 ? `${period.toFixed(1)} min` : `${(period / 60).toFixed(2)} h`;
-  rows.launch.textContent = String(launchYear(omm) ?? 'unknown');
+  rows.year.textContent = String(launchYear(omm) ?? 'unknown');
+  rows.launch.textContent = launchId(omm) ?? 'unknown';
   $('panel').hidden = false;
+  if (isNew) $('panel').scrollTop = 0;
   layout(); // the panel may now cover part of the map
   updateSelected(true);
   if (isNew && selected.position) {
@@ -283,50 +284,6 @@ function updateSelected(force = false) {
 
 $('p-close').onclick = deselect;
 
-/** NORAD IDs the last click could have meant, nearest first, including the one it picked. */
-let nearby: number[] = [];
-/** The satellite whose row in the list has the mouse or the focus. */
-let nearbyTarget: number | null = null;
-
-/** Lists what else was in reach of a click. The order holds while rows are tried, so none moves away. */
-function setNearby(ids: number[]) {
-  nearby = ids;
-  nearbyTarget = null;
-  const others = ids.length - 1;
-  $('nearby').hidden = others < 1;
-  $('nearby-title').textContent = `${others} ${others === 1 ? 'other' : 'others'} nearby`;
-  $('nearby-list').replaceChildren(
-    ...ids.map((id) => {
-      const index = catalog!.ids.indexOf(id);
-      const button = Object.assign(document.createElement('button'), { type: 'button' });
-      button.style.setProperty('--c', CLASSES[catalog!.classes[index]].color);
-      button.append(
-        document.createElement('i'),
-        Object.assign(document.createElement('span'), { textContent: catalog!.names[index] }),
-        Object.assign(document.createElement('span'), { className: 'num', textContent: String(id) }),
-      );
-      const point = (on: boolean) => () => {
-        nearbyTarget = on ? id : null;
-        dirty = true;
-      };
-      button.onclick = () => select(id);
-      button.onmouseenter = button.onfocus = point(true);
-      button.onmouseleave = button.onblur = point(false);
-      const li = document.createElement('li');
-      li.append(button);
-      return li;
-    }),
-  );
-  $('nearby-list').scrollTop = $('panel').scrollTop = 0;
-}
-
-function markNearby() {
-  [...$('nearby-list').querySelectorAll('button')].forEach((button, i) => {
-    if (nearby[i] === selected?.id) button.setAttribute('aria-current', 'true');
-    else button.removeAttribute('aria-current');
-  });
-}
-
 // ---------------------------------------------------------------- search
 
 const q = $<HTMLInputElement>('q');
@@ -376,7 +333,6 @@ function closeResults() {
 function choose(hit: SearchHit) {
   q.value = '';
   closeResults();
-  setNearby([]);
   centerNext = true;
   if (selected?.id === hit.id && selected.position) {
     view.centerOn(...selected.position);
@@ -495,8 +451,8 @@ addEventListener('keydown', (e) => {
 
 const pointers = new Map<number, { x: number; y: number }>();
 const press = new Press();
-/** NORAD IDs in reach when the press began: by the time it ends, the dots may have moved on. */
-let pressed: number[] = [];
+/** NORAD ID of the satellite under the press when it began: by the time it ends, the dots may have moved on. */
+let pressed: number | null = null;
 const MOUSE_REACH = 8;
 const TOUCH_REACH = 20;
 let hover: { x: number; y: number } | null = null;
@@ -513,7 +469,7 @@ satsCanvas.onpointerdown = (e) => {
   if (pointers.size === 0) {
     press.start(e.clientX, e.clientY, e.pointerType);
     const reach = e.pointerType === 'mouse' ? MOUSE_REACH : TOUCH_REACH;
-    pressed = layer.near(e.clientX, e.clientY, reach).map((index) => catalog!.ids[index]);
+    pressed = catalog?.ids[layer.hit(e.clientX, e.clientY, reach)] ?? null;
   } else {
     press.dragging = true; // a pinch is never a click
   }
@@ -547,12 +503,8 @@ satsCanvas.onpointerup = (e) => {
   if (!pointers.delete(e.pointerId) || pointers.size > 0) return;
   satsCanvas.classList.remove('dragging');
   if (press.dragging) return;
-  if (pressed.length > 0) {
-    setNearby(pressed);
-    select(pressed[0]);
-  } else {
-    deselect();
-  }
+  if (pressed !== null) select(pressed);
+  else deselect();
 };
 satsCanvas.onpointercancel = (e) => {
   pointers.delete(e.pointerId);
@@ -574,12 +526,11 @@ satsCanvas.addEventListener(
   { passive: false },
 );
 
-/** Names the satellite under the mouse, and rings it or the one whose row in the nearby list is pointed at. */
+/** Names and rings the satellite under the mouse. */
 function updateTip() {
-  const index = hover && pointers.size === 0 ? (layer.near(hover.x, hover.y, MOUSE_REACH)[0] ?? -1) : -1;
-  const target = index < 0 && nearbyTarget !== null && catalog ? catalog.ids.indexOf(nearbyTarget) : index;
-  if (target !== layer.target) dirty = true;
-  layer.target = target;
+  const index = hover && pointers.size === 0 ? layer.hit(hover.x, hover.y, MOUSE_REACH) : -1;
+  if (index !== layer.target) dirty = true;
+  layer.target = index;
   satsCanvas.classList.toggle('over', index >= 0);
   tip.hidden = index < 0;
   if (index < 0 || !hover || !catalog) return;

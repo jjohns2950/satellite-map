@@ -76,8 +76,8 @@ export function drawGrid(ctx: CanvasRenderingContext2D, view: View) {
   ctx.stroke();
 }
 
-/** An open panel on top of the map, in CSS pixels. */
-export interface Panel {
+/** A rectangle on screen, in CSS pixels. */
+export interface Box {
   left: number;
   right: number;
   top: number;
@@ -88,7 +88,7 @@ export interface Panel {
  * Where a latitude label can go without sitting behind a panel: moved sideways towards the middle
  * of the map, or null if a panel spans that whole side.
  */
-export function clearOfPanels(x: number, y: number, width: number, viewWidth: number, panels: readonly Panel[]) {
+export function clearOfPanels(x: number, y: number, width: number, viewWidth: number, panels: readonly Box[]) {
   const onLeft = x + width / 2 < viewWidth / 2;
   for (const p of panels) {
     if (y + 8 < p.top || y - 8 > p.bottom || x > p.right + 4 || x + width < p.left - 4) continue;
@@ -101,8 +101,9 @@ export function clearOfPanels(x: number, y: number, width: number, viewWidth: nu
 /**
  * Degree labels: latitude down the left and right edges, longitude along the bottom. On narrow
  * screens longitude goes along the top, because the details panel opens over the bottom.
+ * Returns the space each label takes.
  */
-export function drawGridLabels(ctx: CanvasRenderingContext2D, view: View, panels: readonly Panel[]) {
+export function drawGridLabels(ctx: CanvasRenderingContext2D, view: View, panels: readonly Box[]): Box[] {
   const { step, lats, lons } = visibleGrid(view);
   const narrow = view.width <= 720;
   ctx.font = FONT;
@@ -111,9 +112,11 @@ export function drawGridLabels(ctx: CanvasRenderingContext2D, view: View, panels
   ctx.lineWidth = 3;
   ctx.strokeStyle = HALO;
   ctx.fillStyle = LABEL;
-  const write = (text: string, x: number, y: number) => {
+  const boxes: Box[] = [];
+  const write = (text: string, x: number, y: number, left: number, width: number) => {
     ctx.strokeText(text, x, y);
     ctx.fillText(text, x, y);
+    boxes.push({ left, right: left + width, top: y - 7, bottom: y + 7 });
   };
 
   const pole = Math.PI / 2;
@@ -132,7 +135,9 @@ export function drawGridLabels(ctx: CanvasRenderingContext2D, view: View, panels
     const hidden = panels.some(
       (p) => lonY + 6 > p.top && lonY - 6 < p.bottom && x + widest / 2 > p.left && x - widest / 2 < p.right,
     );
-    if (!hidden && x > widest / 2 && x < view.width - widest / 2) write(lonLabel(lon), x, lonY);
+    if (!hidden && x > widest / 2 && x < view.width - widest / 2) {
+      write(lonLabel(lon), x, lonY, x - widest / 2, widest);
+    }
   }
 
   for (const lat of lats) {
@@ -142,7 +147,7 @@ export function drawGridLabels(ctx: CanvasRenderingContext2D, view: View, panels
     const { width } = ctx.measureText(text);
     const place = (x: number) => {
       const clear = clearOfPanels(x, y, width, view.width, panels);
-      if (clear !== null) write(text, clear, y);
+      if (clear !== null) write(text, clear, y, clear, width);
     };
     // Outside the map where there is room, otherwise just inside the map or screen edge.
     const left = screenX(view, -180, lat * RAD);
@@ -152,4 +157,5 @@ export function drawGridLabels(ctx: CanvasRenderingContext2D, view: View, panels
     const right = screenX(view, 180, lat * RAD);
     place(right + width + 6 <= view.width - 3 ? right + 6 : Math.min(right, view.width) - 5 - width);
   }
+  return boxes;
 }

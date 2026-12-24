@@ -2,6 +2,9 @@ import { wrap180, type LonLat } from './orbit.ts';
 
 export type ProjectionName = 'naturalEarth' | 'equirectangular';
 
+/** Map scale on a 1440 px wide screen at zoom 1. */
+export const REFERENCE_SCALE = 257;
+
 const HALF_PI = Math.PI / 2;
 const WGS84_A = 6378.137;
 const WGS84_E2 = 0.00669437999014;
@@ -94,6 +97,8 @@ export class View {
   projection: ProjectionName = 'naturalEarth';
   centerLon = 0;
   zoom = 1;
+  /** Zoom of the opening view, which reset() sets. */
+  private openZoom = 1;
   cy = 0;
   width = 1;
   height = 1;
@@ -131,6 +136,14 @@ export class View {
     const h = this.height - this.top - this.bottom - 2 * View.PAD_Y;
     const fill = h / (2 * this.fitScale * yf(this.projection, HALF_PI));
     return fill > 1.4 ? Math.min(fill * 0.9, 2.4) : 1;
+  }
+
+  /**
+   * Zoom for choosing map detail. The opening view counts as 1 even on a phone, where it is already
+   * closer than that, so it never needs a detail file.
+   */
+  get detailZoom() {
+    return this.zoom > this.openZoom * 1.01 ? this.zoom : 1;
   }
 
   resize(width: number, height: number, top: number, bottom: number) {
@@ -221,7 +234,7 @@ export class View {
   }
 
   reset() {
-    this.zoom = this.homeZoom;
+    this.zoom = this.openZoom = this.homeZoom;
     this.centerOn(0, 0);
   }
 

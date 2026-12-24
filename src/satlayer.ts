@@ -1,13 +1,11 @@
 import { CLASSES, CLASS_INDEX, ISS_ID } from './classes.ts';
 import type { Frame } from './feed.ts';
-import { drawGridLabels, type Panel } from './graticule.ts';
+import { drawGridLabels, type Box } from './graticule.ts';
 import type { LonLat } from './orbit.ts';
-import { geodeticLat, splitAtEdge, xf, yf, type View } from './projection.ts';
+import { geodeticLat, REFERENCE_SCALE, splitAtEdge, xf, yf, type View } from './projection.ts';
 import type { Catalog } from './protocol.ts';
 
 const RAD = Math.PI / 180;
-/** Map scale on a 1440 px wide screen at zoom 1, where class sizes apply as written. */
-const REFERENCE_SCALE = 257;
 const TWO_PI = 2 * Math.PI;
 const TEXT = '#dfe6ec';
 const HALO = '#080c10';
@@ -56,7 +54,9 @@ export class SatLayer {
   /** Class indexes the legend has switched off. */
   readonly hidden = new Set<number>();
   /** Open panels that map labels should stay clear of. */
-  panels: Panel[] = [];
+  panels: Box[] = [];
+  /** Space taken by the labels drawn last, which place names must leave free. */
+  labels: Box[] = [];
   /** Index of the satellite a click would pick, which gets a thin ring, or -1. */
   target = -1;
   private readonly ctx: CanvasRenderingContext2D;
@@ -96,6 +96,7 @@ export class SatLayer {
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, view.width, view.height);
+    this.labels = [];
     if (!frame || !this.catalog) return;
 
     if (selection) this.drawTrack(selection);
@@ -104,7 +105,8 @@ export class SatLayer {
     const B = frame.b.positions;
     const { f } = frame;
     const { projection, centerLon, scale, cx, cy, width, height } = view;
-    // Dots grow slowly as the map gets bigger, and shrink on phones so land stays visible.
+    // Class sizes apply as written at the reference scale. Dots grow slowly as the map gets bigger, and
+    // shrink on phones so land stays visible.
     const grow = Math.pow(scale / REFERENCE_SCALE, 0.33);
 
     this.groups.forEach((members, c) => {
@@ -153,7 +155,7 @@ export class SatLayer {
       if (round) ctx.fill();
     });
     ctx.globalAlpha = 1;
-    drawGridLabels(ctx, view, this.panels); // above the dots, which would otherwise cover the text
+    this.labels = drawGridLabels(ctx, view, this.panels); // above the dots, which would otherwise cover the text
 
     if (this.issIndex >= 0 && selection?.id !== ISS_ID && Number.isFinite(sx[this.issIndex])) {
       this.label('ISS', sx[this.issIndex], sy[this.issIndex], 6);
@@ -184,7 +186,8 @@ export class SatLayer {
     const { ctx } = this;
     ctx.font = FONT;
     ctx.textBaseline = 'middle';
-    const flip = px + gap + ctx.measureText(text).width > this.view.width - 4;
+    const { width } = ctx.measureText(text);
+    const flip = px + gap + width > this.view.width - 4;
     ctx.textAlign = flip ? 'right' : 'left';
     const x = flip ? px - gap : px + gap;
     ctx.lineJoin = 'round';
@@ -193,6 +196,8 @@ export class SatLayer {
     ctx.strokeText(text, x, py);
     ctx.fillStyle = TEXT;
     ctx.fillText(text, x, py);
+    const [left, right] = flip ? [x - width, px + gap] : [px - gap, x + width];
+    this.labels.push({ left, right, top: py - 9, bottom: py + 9 });
   }
 
   private drawTrack(selection: Selection) {

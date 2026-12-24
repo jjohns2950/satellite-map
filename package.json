@@ -11,7 +11,8 @@
     "prebuild": "node scripts/reuse-data.mjs --local",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "fetch-data": "node scripts/fetch-data.mjs"
+    "fetch-data": "node scripts/fetch-data.mjs",
+    "build-map": "node scripts/build-map.mjs"
   },
   "dependencies": {
     "d3-dsv": "^3.0.2",

@@ -2,8 +2,10 @@ import type { SatRec } from 'satellite.js';
 import { BaseMap } from './basemap.ts';
 import { CLASSES } from './classes.ts';
 import { SimClock } from './clock.ts';
+import { DetailStore } from './detail.ts';
 import { PositionFeed, search, type SearchHit } from './feed.ts';
 import { ageText, dataAge, lat, lon } from './format.ts';
+import type { Box } from './graticule.ts';
 import { classOf, epochMs, launchYear, periodMinutes, type Omm } from './omm.ts';
 import { groundTrack, stateAt, toSatrec } from './orbit.ts';
 import { Press } from './press.ts';
@@ -21,7 +23,8 @@ const int = new Intl.NumberFormat('en-US');
 const view = new View();
 const clock = new SimClock();
 const satsCanvas = $<HTMLCanvasElement>('sats');
-const baseMap = new BaseMap($<HTMLCanvasElement>('base'), view);
+const detail = new DetailStore();
+const baseMap = new BaseMap($<HTMLCanvasElement>('base'), view, detail);
 const layer = new SatLayer(satsCanvas, view);
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 const send = (message: ToWorker, transfer: Transferable[] = []) => worker.postMessage(message, transfer);
@@ -570,20 +573,22 @@ let isFirstLayout = true;
 
 /** Opening, closing or moving a panel moves the degree labels beside it. */
 const panelEls = [$('side'), $('panel')];
+let bar: Box;
 function measurePanels() {
   layer.panels = panelEls.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+  bar = $('bar').getBoundingClientRect();
   dirty = true;
 }
 
 function layout() {
   pixelRatio = window.devicePixelRatio || 1;
   const narrow = innerWidth <= 720;
-  const bar = $('bar').offsetHeight;
-  document.documentElement.style.setProperty('--bar-height', `${bar}px`);
+  const barHeight = $('bar').offsetHeight;
+  document.documentElement.style.setProperty('--bar-height', `${barHeight}px`);
   if (narrow && isFirstLayout) $<HTMLDetailsElement>('legend').open = false;
   const top = narrow ? 128 : 0;
-  if (view.width !== innerWidth || view.height !== innerHeight || view.top !== top || view.bottom !== bar) {
-    view.resize(innerWidth, innerHeight, top, bar);
+  if (view.width !== innerWidth || view.height !== innerHeight || view.top !== top || view.bottom !== barHeight) {
+    view.resize(innerWidth, innerHeight, top, barHeight);
   }
   const details = $('panel').offsetHeight;
   view.setCover(narrow && details > 0 ? details + 8 : 0);
@@ -601,21 +606,24 @@ layout();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let lastStep = -1;
 let lastVersion = -1;
+let lastDetail = -1;
 
 function render() {
   requestAnimationFrame(render);
   // With reduced motion, satellites step once a second instead of gliding.
   const step = Math.floor(Date.now() / 1000);
-  if (reducedMotion.matches && step === lastStep && view.version === lastVersion && !dirty && !hover) return;
+  const isStill = step === lastStep && view.version === lastVersion && detail.version === lastDetail;
+  if (reducedMotion.matches && isStill && !dirty && !hover && !baseMap.isBusy) return;
   if (!reducedMotion.matches || step !== lastStep || !heldTime) heldTime = clock.now();
   lastStep = step;
   const frame = feed.at(heldTime);
   // Keep drawing until there is something to show.
   dirty = frame === null;
   updateSelected();
-  baseMap.draw(heldTime, pixelRatio);
   layer.draw(frame, selected, Math.min(pixelRatio, 2));
+  baseMap.draw(heldTime, pixelRatio, [...layer.labels, ...layer.panels, bar]);
   lastVersion = view.version;
+  lastDetail = detail.version;
   if (frame) updateCounts(frame.a.counts, frame.a.dropped);
   updateTip();
   updateClock();

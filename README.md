@@ -10,6 +10,7 @@ This site shows the live position of every active satellite, about 17,000 of the
 - Where satellites crowd together, a click picks the nearest and the details list up to 20 others that were in reach (8 px for a mouse, 20 px for a finger). Choosing one switches to it. With a mouse, a thin ring marks the satellite a click would pick.
 - Time runs at 1x, 10x or 60x. "Live" returns to now. The darker area of the map is night.
 - Latitude and longitude lines are labeled in degrees at the map's edges, and get closer together as you zoom in.
+- Zooming in adds geographic detail, listed below. Small gray squares mark cities, hollow for national capitals, so they are not taken for satellites.
 - Keyboard: arrow keys pan, `+` and `-` zoom, `0` resets, `Tab` moves through the nearby list, `Esc` closes the details.
 
 The first matching rule sets the class:
@@ -23,9 +24,26 @@ The first matching rule sets the class:
 | Low orbit | Highest point under 2,000 km |
 | Medium and other | Everything else |
 
+## Map detail by zoom
+
+| Zoom | What it adds |
+| --- | --- |
+| 1x | Land outlines only. A phone opens at up to 2.4x, and gets the 2x detail as soon as you zoom in |
+| 2x | Finer coastlines, country borders (dashed where disputed), large lakes, and names of countries, oceans and seas |
+| 5x | National capitals and the largest cities |
+| 10x | The finest coastlines, state and province borders, rivers, more lakes and more cities |
+| 20x to 33x | Smaller cities and towns, up to all 7,342 in the source |
+
+- Names never overlap each other, the degree labels, the panels or a selected satellite's label. Where two compete, the more important place wins, so some appear only closer in. Phones show fewer at once.
+- Which names show depends on the zoom and not on where the map is centered, so none blink or jump while the map moves.
+- Satellites are drawn on top of names, and names never block a click or tap.
+- The opening view downloads none of this. Each file loads the first time it is needed, about 1 MB compressed for all six. If one fails, the coarser map stays and the page tries again after 30 seconds.
+
 ## Data source
 
-Orbital data comes from [CelesTrak's active-satellite list](https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv) in OMM CSV format, which carries six-digit catalog numbers. Land outlines come from [Natural Earth](https://www.naturalearthdata.com/).
+Orbital data comes from [CelesTrak's active-satellite list](https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv) in OMM CSV format, which carries six-digit catalog numbers.
+
+The map comes from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain. Land outlines are from the `world-atlas` package, and everything else is from [Natural Earth 5.1.2](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2). Borders, names and disputed areas are shown as Natural Earth gives them, except that 11 disputed reefs, buffer zones and leased bases it lists among countries are not named. City positions are Natural Earth's too, and can be a few hundredths of a degree from the center of town.
 
 CelesTrak updates every two hours, allows one download per update and blocks addresses that repeat requests. The browser therefore never contacts CelesTrak; it reads a copy published with the site.
 
@@ -75,3 +93,11 @@ npm test
 ```
 
 Do not run `npm run fetch-data` repeatedly: each run is a CelesTrak request.
+
+The map files in `src/detail/` are generated and committed. To rebuild them, for example after changing the version of Natural Earth pinned in `scripts/build-map.mjs`:
+
+```bash
+npm run build-map
+```
+
+This downloads Natural Earth from GitHub into `node_modules/.cache/`, keeps only the fields the map needs, rounds coordinates to 0.01° and cuts the shapes into 10° cells, so the map draws only what is in view.

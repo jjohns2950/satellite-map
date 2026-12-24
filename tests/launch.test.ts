@@ -14,7 +14,12 @@ describe('launch ID', () => {
   it('is the year and launch number, without the piece letters', () => {
     expect(id('2022-053A')).toBe('2022-053');
     expect(id('2022-053BC')).toBe('2022-053');
-    expect(id('1998-067YM')).toBe('1998-067');
+  });
+
+  it('is unknown for objects released from the ISS, which carry its ID but went up later', () => {
+    expect(id('1998-067A')).toBe('1998-067');
+    expect(id('1998-067YM')).toBeNull();
+    expect(id('1998-067AB')).toBeNull();
   });
 
   it.each(['', 'UNKNOWN', '2022', '2022-05', '2022-5A', '22-053A', ' 2022-053A', 'X2022-053A'])(
@@ -44,16 +49,17 @@ describe('launch siblings', () => {
     ['2022-053', 45],
     ['2025-276', 121],
     ['2021-035', 1],
-    ['1998-067', 12],
+    ['1998-067', 1],
   ])('in the seed, %s has %i active satellites, each with the rest as siblings', (launch, size) => {
     const members = launches.flatMap((l, i) => (l === launch ? [i] : []));
     expect(members).toHaveLength(size);
     for (const i of members) expect(siblingsOf(launches, i)).toEqual(members.filter((m) => m !== i));
   });
 
-  it('are found by satellite: none for Tianhe, 11 for the ISS', () => {
+  it('do not exist for Tianhe or the ISS, though 11 others carry the ID of the ISS', () => {
     expect(siblingsOf(launches, indexOf(TIANHE))).toEqual([]);
-    expect(siblingsOf(launches, indexOf(ISS))).toHaveLength(11);
+    expect(siblingsOf(launches, indexOf(ISS))).toEqual([]);
+    expect(seed.filter((o) => o.OBJECT_ID.startsWith('1998-067'))).toHaveLength(12);
   });
 
   it('are most numerous for 2025-276', () => {
@@ -64,27 +70,19 @@ describe('launch siblings', () => {
 });
 
 describe('launch text in the details', () => {
-  it('counts the others from the launch', () => {
-    expect(launchText('2022-053', 44)).toBe('Launch 2022-053: 44 others active');
-    expect(launchText('2022-053', 1)).toBe('Launch 2022-053: 1 other active');
+  it('counts the siblings', () => {
+    expect(launchText('2022-053', 44)).toBe('Launch siblings: 44');
+    expect(launchText('2021-035', 0)).toBe('Launch siblings: 0');
   });
 
-  it('says when there are none', () => {
-    expect(launchText('2021-035', 0)).toBe('Launch 2021-035: no others active');
-  });
-
-  it('counts the whole group for the ISS, whose launch ID its released satellites carry', () => {
-    expect(launchText('1998-067', 11)).toBe('ISS and objects released from it: 12 active');
-  });
-
-  it('does not claim to know about others when the launch is unknown', () => {
-    expect(launchText(null, 0)).toBe('Launch ID unknown');
+  it('does not claim a number when the launch is unknown', () => {
+    expect(launchText(null, 0)).toBe('Launch siblings: unknown');
   });
 });
 
 describe('launch year of objects released from the ISS', () => {
   it('is known only for the ISS itself', () => {
-    const group = seed.filter((o) => launchId(o) === '1998-067');
+    const group = seed.filter((o) => o.OBJECT_ID.startsWith('1998-067'));
     expect(group.filter((o) => launchYear(o) !== null).map((o) => o.NORAD_CAT_ID)).toEqual([ISS]);
     expect(launchYear(byId(ISS))).toBe(1998);
   });

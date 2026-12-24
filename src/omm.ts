@@ -64,11 +64,15 @@ export const classOf = (o: Omm): ClassId =>
 /** EPOCH is UTC but carries no suffix, which Date would otherwise read as local time. */
 export const epochMs = (o: Omm) => Date.parse(o.EPOCH.endsWith('Z') ? o.EPOCH : `${o.EPOCH}Z`);
 
-/** The launch ID the ISS shares with everything released from it, whenever that went up. */
-export const ISS_LAUNCH = '1998-067';
+/**
+ * Satellites released from the ISS carry its designator, 1998-067, with other piece letters. They went up
+ * years later, on launches the data does not give.
+ */
+const isReleasedFromIss = (o: Omm) => /^1998-067(?!A$)/.test(o.OBJECT_ID);
 
-/** The launch part of the international designator: 2022-053 for 2022-053A. */
-export const launchId = (o: Omm): string | null => /^\d{4}-\d{3}/.exec(o.OBJECT_ID)?.[0] ?? null;
+/** The launch part of the international designator: 2022-053 for 2022-053A. Null if the launch is unknown. */
+export const launchId = (o: Omm): string | null =>
+  isReleasedFromIss(o) ? null : (/^\d{4}-\d{3}/.exec(o.OBJECT_ID)?.[0] ?? null);
 
 /** Indexes of the other satellites from the same launch as the one at `index`. */
 export function siblingsOf(launches: readonly (string | null)[], index: number): number[] {
@@ -76,12 +80,9 @@ export function siblingsOf(launches: readonly (string | null)[], index: number):
   return launch === null ? [] : launches.flatMap((l, i) => (l === launch && i !== index ? [i] : []));
 }
 
-/**
- * The international designator starts with the launch year, for example 1998-067A. Satellites released
- * from the ISS share its launch ID but went up in later years that the data does not give.
- */
+/** The international designator starts with the launch year, for example 1998-067A. */
 export function launchYear(o: Omm): number | null {
-  if (launchId(o) === ISS_LAUNCH && o.OBJECT_ID !== `${ISS_LAUNCH}A`) return null;
+  if (isReleasedFromIss(o)) return null;
   const m = /^(\d{4})-/.exec(o.OBJECT_ID);
   return m ? Number(m[1]) : null;
 }

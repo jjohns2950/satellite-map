@@ -285,7 +285,6 @@ dd {
   margin: 8px 10px 2px;
   padding: 4px 8px;
   text-align: left;
-  text-wrap: balance; /* the ISS text takes two lines */
   color: var(--muted);
   border: 1px solid var(--line);
   border-radius: 3px;

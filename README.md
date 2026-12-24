@@ -7,8 +7,8 @@ This site shows the live position of every active satellite, about 17,000 of the
 - Each dot is one satellite, placed at the point on Earth directly below it and colored by class. Starlink, about two thirds of the total, is drawn smaller and dimmer so the rest stay visible.
 - The legend filters by class and counts the satellites in each. Search takes a name or a NORAD catalog number.
 - Clicking or tapping a satellite shows its altitude, speed, position and orbit, plus its path over the ground for the last orbit (dashed) and the next one (solid).
-- Selecting a satellite also highlights the other active satellites from the same launch and dims the rest. The button in the details counts them and turns the highlight on and off.
-- Satellites released from the International Space Station (ISS) carry its launch ID, 1998-067, although they went up years later. The button says so for that group, counting the ISS too, and the launch year of every member but the ISS shows as unknown.
+- Selecting a satellite also highlights its launch siblings, the other active satellites from the same launch, and dims the rest. The "Launch siblings" button in the details counts them and turns the highlight on and off.
+- Satellites released from the International Space Station (ISS) carry its launch ID, 1998-067, although they went up years later. They are not counted as its siblings, and their own siblings and launch year show as unknown.
 - Where satellites crowd together, a click picks the nearest and the details list up to 20 others that were in reach (8 px for a mouse, 20 px for a finger). Choosing one switches to it. With a mouse, a thin ring marks the satellite a click would pick.
 - Time runs at 1x, 10x or 60x. "Live" returns to now. The darker area of the map is night.
 - Latitude and longitude lines are labeled in degrees at the map's edges, and get closer together as you zoom in.

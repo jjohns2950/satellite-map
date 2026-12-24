@@ -23,12 +23,42 @@ export interface Selection {
   ahead: LonLat[];
 }
 
+/** The satellite a click picks, plus the others to offer in case the crowd hid the one that was meant. */
+const NEARBY_LIMIT = 21;
+/** How much nearer, in pixels, a Starlink must be to come before a dot that is drawn on top of it. */
+const STARLINK_HANDICAP = 2;
+
+/** Indexes of the satellites within `radius` of a screen point, nearest first. NaN positions are skipped. */
+export function nearest(
+  sx: Float32Array,
+  sy: Float32Array,
+  classes: Uint8Array,
+  px: number,
+  py: number,
+  radius: number,
+): number[] {
+  const found: { i: number; score: number }[] = [];
+  for (let i = 0; i < sx.length; i++) {
+    const dx = sx[i] - px;
+    const dy = sy[i] - py;
+    const d2 = dx * dx + dy * dy;
+    if (!(d2 <= radius * radius)) continue;
+    found.push({ i, score: Math.sqrt(d2) + (classes[i] === CLASS_INDEX.starlink ? STARLINK_HANDICAP : 0) });
+  }
+  return found
+    .sort((a, b) => a.score - b.score)
+    .slice(0, NEARBY_LIMIT)
+    .map((f) => f.i);
+}
+
 /** Every satellite, the selected one's track, and all labels. Redraws every frame. */
 export class SatLayer {
   /** Class indexes the legend has switched off. */
   readonly hidden = new Set<number>();
   /** Open panels that map labels should stay clear of. */
   panels: Panel[] = [];
+  /** Index of the satellite a click would pick, which gets a thin ring, or -1. */
+  target = -1;
   private readonly ctx: CanvasRenderingContext2D;
   private catalog: Catalog | null = null;
   /** Satellite indexes grouped by class, in draw order. */
@@ -48,6 +78,7 @@ export class SatLayer {
 
   setCatalog(catalog: Catalog) {
     this.catalog = catalog;
+    this.target = -1;
     this.groups = CLASSES.map((_, c) => {
       const members: number[] = [];
       for (let i = 0; i < catalog.classes.length; i++) if (catalog.classes[i] === c) members.push(i);
@@ -127,6 +158,13 @@ export class SatLayer {
     if (this.issIndex >= 0 && selection?.id !== ISS_ID && Number.isFinite(sx[this.issIndex])) {
       this.label('ISS', sx[this.issIndex], sy[this.issIndex], 6);
     }
+    if (this.target >= 0 && this.catalog.ids[this.target] !== selection?.id && Number.isFinite(sx[this.target])) {
+      ctx.strokeStyle = TEXT;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(sx[this.target], sy[this.target], 6, 0, TWO_PI);
+      ctx.stroke();
+    }
     if (selection?.position) {
       const [px, py] = view.project(...selection.position);
       ctx.fillStyle = CLASSES[selection.classIndex].color;
@@ -183,23 +221,8 @@ export class SatLayer {
     ctx.setLineDash([]);
   }
 
-  /** Index of the drawn satellite nearest a screen point, preferring classes drawn on top. */
-  hit(px: number, py: number, radius: number): number {
-    let best = -1;
-    let bestScore = Infinity;
-    const classes = this.catalog?.classes;
-    if (!classes) return best;
-    for (let i = 0; i < this.sx.length; i++) {
-      const dx = this.sx[i] - px;
-      const dy = this.sy[i] - py;
-      const d2 = dx * dx + dy * dy;
-      if (!(d2 <= radius * radius)) continue;
-      const d = Math.sqrt(d2) + (classes[i] === CLASS_INDEX.starlink ? 2 : 0);
-      if (d < bestScore) {
-        bestScore = d;
-        best = i;
-      }
-    }
-    return best;
+  /** Indexes of the drawn satellites within reach of a screen point, nearest first. */
+  near(px: number, py: number, radius: number): number[] {
+    return this.catalog ? nearest(this.sx, this.sy, this.catalog.classes, px, py, radius) : [];
   }
 }

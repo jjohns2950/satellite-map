@@ -160,6 +160,17 @@ describe('view', () => {
       },
     );
 
+    it('keeps a satellite clear of the panel on a 664 px tall phone, where the panel leaves 64 px of map', () => {
+      const v = new View();
+      v.resize(390, 664, 128, 164);
+      v.reset();
+      v.setCover(301);
+      v.reveal(4, 7);
+      const [, y] = v.project(4, 7);
+      expect(y).toBeGreaterThanOrEqual(128 + 28);
+      expect(y).toBeLessThanOrEqual(664 - 164 - 301 - 8);
+    });
+
     it('always leaves some map showing on a short screen', () => {
       const v = new View();
       v.resize(700, 420, 128, 150);

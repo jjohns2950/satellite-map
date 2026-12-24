@@ -74,6 +74,7 @@ function loaded(key: string, next: Catalog) {
   feed.clear();
   feed.restart(clock.now(), clock.speed);
   $('status').hidden = true;
+  setNearby(nearby.filter((id) => next.ids.includes(id)));
   if (selected) {
     if (next.ids.includes(selected.id)) send({ type: 'detail', id: selected.id });
     else deselect();
@@ -161,6 +162,7 @@ function deselect() {
   const hadFocus = $('panel').contains(document.activeElement);
   selected = null;
   wantedId = null;
+  setNearby([]);
   $('panel').hidden = true;
   dirty = true;
   if (hadFocus) satsCanvas.focus();
@@ -206,6 +208,7 @@ function showDetail(omm: Omm) {
     trackTime: NaN,
   };
   $('p-name').textContent = omm.OBJECT_NAME;
+  markNearby();
   rows.id.textContent = String(id);
   rows.class.textContent = CLASSES[classIndex].label;
   rows.incl.textContent = `${omm.INCLINATION.toFixed(2)}°`;
@@ -251,6 +254,50 @@ function updateSelected(force = false) {
 }
 
 $('p-close').onclick = deselect;
+
+/** NORAD IDs the last click could have meant, nearest first, including the one it picked. */
+let nearby: number[] = [];
+/** The satellite whose row in the list has the mouse or the focus. */
+let nearbyTarget: number | null = null;
+
+/** Lists what else was in reach of a click. The order holds while rows are tried, so none moves away. */
+function setNearby(ids: number[]) {
+  nearby = ids;
+  nearbyTarget = null;
+  const others = ids.length - 1;
+  $('nearby').hidden = others < 1;
+  $('nearby-title').textContent = `${others} ${others === 1 ? 'other' : 'others'} nearby`;
+  $('nearby-list').replaceChildren(
+    ...ids.map((id) => {
+      const index = catalog!.ids.indexOf(id);
+      const button = Object.assign(document.createElement('button'), { type: 'button' });
+      button.style.setProperty('--c', CLASSES[catalog!.classes[index]].color);
+      button.append(
+        document.createElement('i'),
+        Object.assign(document.createElement('span'), { textContent: catalog!.names[index] }),
+        Object.assign(document.createElement('span'), { className: 'num', textContent: String(id) }),
+      );
+      const point = (on: boolean) => () => {
+        nearbyTarget = on ? id : null;
+        dirty = true;
+      };
+      button.onclick = () => select(id);
+      button.onmouseenter = button.onfocus = point(true);
+      button.onmouseleave = button.onblur = point(false);
+      const li = document.createElement('li');
+      li.append(button);
+      return li;
+    }),
+  );
+  $('nearby-list').scrollTop = $('panel').scrollTop = 0;
+}
+
+function markNearby() {
+  [...$('nearby-list').querySelectorAll('button')].forEach((button, i) => {
+    if (nearby[i] === selected?.id) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
+  });
+}
 
 // ---------------------------------------------------------------- search
 
@@ -301,6 +348,7 @@ function closeResults() {
 function choose(hit: SearchHit) {
   q.value = '';
   closeResults();
+  setNearby([]);
   centerNext = true;
   if (selected?.id === hit.id && selected.position) {
     view.centerOn(...selected.position);
@@ -419,6 +467,10 @@ addEventListener('keydown', (e) => {
 
 const pointers = new Map<number, { x: number; y: number }>();
 const press = new Press();
+/** NORAD IDs in reach when the press began: by the time it ends, the dots may have moved on. */
+let pressed: number[] = [];
+const MOUSE_REACH = 8;
+const TOUCH_REACH = 20;
 let hover: { x: number; y: number } | null = null;
 const tip = $('tip');
 
@@ -430,7 +482,13 @@ const pinch = () => {
 satsCanvas.onpointerdown = (e) => {
   if (e.button !== 0) return;
   satsCanvas.setPointerCapture(e.pointerId);
-  if (pointers.size === 0) press.start(e.clientX, e.clientY, e.pointerType);
+  if (pointers.size === 0) {
+    press.start(e.clientX, e.clientY, e.pointerType);
+    const reach = e.pointerType === 'mouse' ? MOUSE_REACH : TOUCH_REACH;
+    pressed = layer.near(e.clientX, e.clientY, reach).map((index) => catalog!.ids[index]);
+  } else {
+    press.dragging = true; // a pinch is never a click
+  }
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 };
 
@@ -451,7 +509,6 @@ satsCanvas.onpointermove = (e) => {
     const before = pinch();
     Object.assign(p, { x: e.clientX, y: e.clientY });
     const after = pinch();
-    press.dragging = true; // a pinch is never a click
     view.pan(after.x - before.x, after.y - before.y, before.x, before.y);
     // With a satellite selected and in view, pinch around it rather than around the fingers.
     if (before.d > 0) view.zoomBy(after.d / before.d, ...(selectedPoint() ?? ([after.x, after.y] as const)));
@@ -462,9 +519,12 @@ satsCanvas.onpointerup = (e) => {
   if (!pointers.delete(e.pointerId) || pointers.size > 0) return;
   satsCanvas.classList.remove('dragging');
   if (press.dragging) return;
-  const index = layer.hit(e.clientX, e.clientY, e.pointerType === 'mouse' ? 8 : 20);
-  if (index >= 0 && catalog) select(catalog.ids[index]);
-  else deselect();
+  if (pressed.length > 0) {
+    setNearby(pressed);
+    select(pressed[0]);
+  } else {
+    deselect();
+  }
 };
 satsCanvas.onpointercancel = (e) => {
   pointers.delete(e.pointerId);
@@ -472,6 +532,7 @@ satsCanvas.onpointercancel = (e) => {
 };
 satsCanvas.onpointerleave = () => {
   hover = null;
+  dirty = true;
 };
 satsCanvas.addEventListener(
   'wheel',
@@ -485,8 +546,12 @@ satsCanvas.addEventListener(
   { passive: false },
 );
 
+/** Names the satellite under the mouse, and rings it or the one whose row in the nearby list is pointed at. */
 function updateTip() {
-  const index = hover && pointers.size === 0 ? layer.hit(hover.x, hover.y, 8) : -1;
+  const index = hover && pointers.size === 0 ? (layer.near(hover.x, hover.y, MOUSE_REACH)[0] ?? -1) : -1;
+  const target = index < 0 && nearbyTarget !== null && catalog ? catalog.ids.indexOf(nearbyTarget) : index;
+  if (target !== layer.target) dirty = true;
+  layer.target = target;
   satsCanvas.classList.toggle('over', index >= 0);
   tip.hidden = index < 0;
   if (index < 0 || !hover || !catalog) return;

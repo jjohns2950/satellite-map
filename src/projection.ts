@@ -142,8 +142,8 @@ export class View {
 
   /** Changes the hidden height, leaving the map where it is unless that would uncover its edge. */
   setCover(cover: number) {
-    // Always leave a usable strip of map, however short the screen.
-    const next = Math.max(0, Math.min(cover, this.height - this.top - this.bottom - 100));
+    // Always leave a usable strip of map, however short the screen. The panel's max-height leaves the same.
+    const next = Math.max(0, Math.min(cover, this.height - this.top - this.bottom - 64));
     if (next === this.cover) return;
     this.cover = next;
     this.clamp();

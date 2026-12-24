@@ -1,6 +1,6 @@
 import type { SatRec } from 'satellite.js';
 import { CLASSES, CLASS_INDEX } from './classes.ts';
-import { classOf, parseOmmCsv, type Omm } from './omm.ts';
+import { classOf, launchId, parseOmmCsv, type Omm } from './omm.ts';
 import { propagateAll, toSatrec } from './orbit.ts';
 import type { FromWorker, ToWorker } from './protocol.ts';
 
@@ -35,6 +35,7 @@ async function load(url: string, key: string) {
         names: parsed.map((o) => o.OBJECT_NAME),
         ids: Int32Array.from(parsed, (o) => o.NORAD_CAT_ID),
         classes: classes.slice(),
+        launches: parsed.map(launchId),
       },
     });
   } catch (error) {

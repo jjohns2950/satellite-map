@@ -58,6 +58,7 @@ describe('search', () => {
     names: ['STARLINK-1008', 'SWISSCUBE', 'ISS (ZARYA)', 'STARLINK-10080', 'ISS (NAUKA)', 'X 25544'],
     ids: Int32Array.from([44714, 35932, 25544, 101752, 49044, 7]),
     classes: new Uint8Array(6),
+    launches: new Array(6).fill(null),
   };
   const names = (q: string) => search(catalog, q).map((h) => h.name);
 

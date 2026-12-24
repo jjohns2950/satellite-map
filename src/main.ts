@@ -4,9 +4,9 @@ import { CLASSES } from './classes.ts';
 import { SimClock } from './clock.ts';
 import { DetailStore } from './detail.ts';
 import { PositionFeed, search, type SearchHit } from './feed.ts';
-import { ageText, dataAge, lat, lon } from './format.ts';
+import { ageText, dataAge, lat, launchText, lon } from './format.ts';
 import type { Box } from './graticule.ts';
-import { classOf, epochMs, launchYear, periodMinutes, type Omm } from './omm.ts';
+import { classOf, epochMs, launchYear, periodMinutes, siblingsOf, type Omm } from './omm.ts';
 import { groundTrack, stateAt, toSatrec } from './orbit.ts';
 import { Press } from './press.ts';
 import { View, type ProjectionName } from './projection.ts';
@@ -82,6 +82,7 @@ function loaded(key: string, next: Catalog) {
     if (next.ids.includes(selected.id)) send({ type: 'detail', id: selected.id });
     else deselect();
   }
+  updateLaunch(); // every index may have changed
   updateAge();
 }
 
@@ -165,6 +166,7 @@ function deselect() {
   const hadFocus = $('panel').contains(document.activeElement);
   selected = null;
   wantedId = null;
+  updateLaunch();
   setNearby([]);
   $('panel').hidden = true;
   dirty = true;
@@ -212,6 +214,7 @@ function showDetail(omm: Omm) {
   };
   $('p-name').textContent = omm.OBJECT_NAME;
   markNearby();
+  updateLaunch();
   rows.id.textContent = String(id);
   rows.class.textContent = CLASSES[classIndex].label;
   rows.incl.textContent = `${omm.INCLINATION.toFixed(2)}°`;
@@ -228,6 +231,28 @@ function showDetail(omm: Omm) {
   if (isNew && centerNext) $('p-name').focus();
   centerNext = false;
 }
+
+/** Whether to highlight launch siblings. Carries over from one selection to the next. */
+let showSiblings = true;
+
+/** Finds the selected satellite's launch siblings, for the details and the map. */
+function updateLaunch() {
+  const index = selected && catalog ? catalog.ids.indexOf(selected.id) : -1;
+  const siblings = catalog ? siblingsOf(catalog.launches, index) : [];
+  const text = launchText(catalog?.launches[index] ?? null, siblings.length);
+  $('launch').hidden = siblings.length === 0;
+  $('launch').textContent = text;
+  $('launch').setAttribute('aria-pressed', String(showSiblings));
+  $('launch-alone').hidden = siblings.length > 0;
+  $('launch-alone').textContent = text;
+  layer.highlight = showSiblings && siblings.length > 0 ? { selected: index, siblings } : null;
+  dirty = true;
+}
+
+$('launch').onclick = () => {
+  showSiblings = !showSiblings;
+  updateLaunch();
+};
 
 /** Set when a satellite is picked from search, where it may be off screen. */
 let centerNext = false;

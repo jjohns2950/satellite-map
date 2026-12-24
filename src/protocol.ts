@@ -5,6 +5,8 @@ export interface Catalog {
   names: string[];
   ids: Int32Array;
   classes: Uint8Array;
+  /** Launch IDs such as 2022-053, or null where the data has none. */
+  launches: (string | null)[];
 }
 
 export type ToWorker =

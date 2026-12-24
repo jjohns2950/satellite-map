@@ -281,6 +281,25 @@ dd {
   font-variant-numeric: tabular-nums;
 }
 
+#launch {
+  margin: 8px 10px 2px;
+  padding: 4px 8px;
+  text-align: left;
+  text-wrap: balance; /* the ISS text takes two lines */
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+#launch:hover {
+  color: var(--text);
+}
+
+#launch[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--text);
+}
+
 .note {
   padding: 6px 10px 0;
   color: var(--muted);
@@ -503,7 +522,7 @@ footer {
     bottom: calc(var(--bar-height, 150px) + 8px);
     display: grid;
     grid-template-columns: 1fr auto;
-    grid-template-rows: auto auto auto minmax(54px, 1fr);
+    grid-template-rows: auto auto auto auto minmax(54px, 1fr);
     width: auto;
     /* Below the search box, with at least a strip of map between. Shorter phones scroll the panel. */
     max-height: calc(100% - var(--bar-height, 150px) - 8px - 128px - 64px);
@@ -516,8 +535,14 @@ footer {
 
   #panel header,
   #p-list,
+  #launch,
+  #launch-alone,
   #nearby-list {
     grid-column: 1 / -1;
+  }
+
+  #launch {
+    min-height: 36px;
   }
 
   /* Puts the list's title beside the note about the track, and the list below both. */

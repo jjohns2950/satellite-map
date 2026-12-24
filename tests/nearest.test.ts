@@ -35,6 +35,10 @@ describe('satellites near a click', () => {
     expect(nearest(...dots([3, starlink], [5.5, leo]), 0, 0, 20)).toEqual([0, 1]);
   });
 
+  it('puts a highlighted Starlink first, because it is drawn on top', () => {
+    expect(nearest(...dots([3, starlink], [4.5, leo], [3.5, starlink]), 0, 0, 20, [0])).toEqual([0, 1, 2]);
+  });
+
   it('stops at the pick and 20 others', () => {
     const crowd = dots(...Array.from({ length: 60 }, (_, i): [number, number] => [i / 4, leo]));
     expect(nearest(...crowd, 0, 0, 20)).toEqual(Array.from({ length: 21 }, (_, i) => i));

@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { CLASSES, CLASS_INDEX } from '../src/classes.ts';
+import { View } from '../src/projection.ts';
+import { SatLayer, type Selection } from '../src/satlayer.ts';
+
+const { starlink, leo, station } = CLASS_INDEX;
+
+/** A canvas that records each dot filled and each circle outlined, in order. */
+function recorder() {
+  const drawn: { kind: 'fill' | 'stroke'; x: number; across: number; color: string; alpha: number; line: number }[] = [];
+  let path: { x: number; across: number }[] = [];
+  const nothing = () => {};
+  const add = (kind: 'fill' | 'stroke', color: string, shapes = path) => {
+    for (const s of shapes) {
+      drawn.push({ kind, x: Math.round(s.x), across: s.across, color, alpha: ctx.globalAlpha, line: ctx.lineWidth });
+    }
+  };
+  const ctx = {
+    globalAlpha: 1,
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    beginPath: () => void (path = []),
+    arc: (x: number, _y: number, r: number) => void path.push({ x, across: 2 * r }),
+    fill: () => add('fill', ctx.fillStyle),
+    stroke: () => add('stroke', ctx.strokeStyle),
+    fillRect: (x: number, _y: number, w: number) => add('fill', ctx.fillStyle, [{ x: x + w / 2, across: w }]),
+    measureText: () => ({ width: 20 }),
+    ...{ setTransform: nothing, clearRect: nothing, moveTo: nothing, lineTo: nothing, setLineDash: nothing },
+    ...{ strokeText: nothing, fillText: nothing },
+  };
+  return { canvas: { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement, drawn };
+}
+
+/** Four satellites on the equator, 40 degrees apart, the first one selected. */
+function scene(classes: number[]) {
+  const view = new View();
+  view.resize(1000, 600, 0, 0);
+  view.reset();
+  const { canvas, drawn } = recorder();
+  const layer = new SatLayer(canvas, view);
+  const lons = classes.map((_, i) => i * 40 - 60);
+  layer.setCatalog({
+    names: classes.map((_, i) => `SAT ${i}`),
+    ids: Int32Array.from(classes, (_, i) => i + 1),
+    classes: Uint8Array.from(classes),
+    launches: classes.map(() => null),
+  });
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const positions = Float32Array.from(lons.flatMap((d) => [7000 * Math.cos(rad(d)), 7000 * Math.sin(rad(d)), 0]));
+  const frame = { time: 0, positions, counts: [], dropped: 0 };
+  const selection: Selection = {
+    id: 1,
+    name: 'SAT 0',
+    classIndex: classes[0],
+    position: [lons[0], 0],
+    back: [],
+    ahead: [],
+  };
+  const draw = () => {
+    drawn.length = 0;
+    layer.draw({ a: frame, b: frame, f: 0 }, selection, 1);
+    /** What was drawn at satellite i, in order. */
+    return (i: number) => drawn.filter((d) => d.x === Math.round(view.project(lons[i], 0)[0]));
+  };
+  return { layer, draw, drawn };
+}
+
+describe('drawing launch siblings', () => {
+  it('draws everything as usual with no highlight', () => {
+    const at = scene([leo, starlink, leo, station]).draw();
+    expect(at(1)).toMatchObject([{ kind: 'fill', alpha: CLASSES[starlink].alpha }]);
+    expect(at(2)).toMatchObject([{ kind: 'fill', alpha: CLASSES[leo].alpha }]);
+  });
+
+  it('dims the others to a quarter and redraws siblings large, opaque and outlined, above them all', () => {
+    const { layer, draw, drawn } = scene([leo, starlink, leo, station]);
+    layer.highlight = { selected: 0, siblings: [1] };
+    const at = draw();
+    expect(at(2)).toMatchObject([{ kind: 'fill', alpha: CLASSES[leo].alpha * 0.25 }]);
+    expect(at(3)).toMatchObject([{ kind: 'fill', alpha: CLASSES[station].alpha * 0.25 }]);
+    const [, dot, outline] = at(1);
+    expect(dot).toMatchObject({ kind: 'fill', color: CLASSES[starlink].color, alpha: 1 });
+    expect(dot.across).toBeGreaterThanOrEqual(5);
+    expect(outline).toMatchObject({ kind: 'stroke', color: '#dfe6ec', alpha: 1, line: 1 });
+    expect(outline.across - outline.line).toBe(dot.across); // the outline surrounds the dot rather than covering it
+    expect(drawn.indexOf(dot)).toBeGreaterThan(drawn.indexOf(at(3)[0]));
+  });
+
+  it('keeps the selected satellite at its normal opacity', () => {
+    const { layer, draw } = scene([station, starlink]);
+    const usual = draw()(0);
+    layer.highlight = { selected: 0, siblings: [1] };
+    const [dimmed, ...rest] = draw()(0);
+    expect(dimmed.alpha).toBe(0.25);
+    expect(rest).toEqual(usual);
+  });
+
+  it('keeps siblings hidden when the legend hides their class', () => {
+    const { layer, draw } = scene([leo, starlink, station]);
+    layer.highlight = { selected: 0, siblings: [1, 2] };
+    layer.hidden.add(starlink);
+    const at = draw();
+    expect(at(1)).toEqual([]);
+    expect(at(2)).toHaveLength(3);
+  });
+
+  it('forgets the highlight when the list of satellites changes', () => {
+    const { layer } = scene([leo, starlink]);
+    layer.highlight = { selected: 0, siblings: [1] };
+    layer.setCatalog({ names: [], ids: new Int32Array(0), classes: new Uint8Array(0), launches: [] });
+    expect(layer.highlight).toBeNull();
+  });
+});

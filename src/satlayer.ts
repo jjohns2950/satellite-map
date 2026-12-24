@@ -25,8 +25,14 @@ export interface Selection {
 const NEARBY_LIMIT = 21;
 /** How much nearer, in pixels, a Starlink must be to come before a dot that is drawn on top of it. */
 const STARLINK_HANDICAP = 2;
+/** Launch siblings are drawn at least this many pixels across, and everything else at this share of its opacity. */
+const SIBLING_SIZE = 5;
+const DIMMED = 0.25;
 
-/** Indexes of the satellites within `radius` of a screen point, nearest first. NaN positions are skipped. */
+/**
+ * Indexes of the satellites within `radius` of a screen point, nearest first. NaN positions are skipped.
+ * `onTop` lists the ones drawn above the rest, so a Starlink among them needs no handicap.
+ */
 export function nearest(
   sx: Float32Array,
   sy: Float32Array,
@@ -34,6 +40,7 @@ export function nearest(
   px: number,
   py: number,
   radius: number,
+  onTop: readonly number[] = [],
 ): number[] {
   const found: { i: number; score: number }[] = [];
   for (let i = 0; i < sx.length; i++) {
@@ -41,7 +48,8 @@ export function nearest(
     const dy = sy[i] - py;
     const d2 = dx * dx + dy * dy;
     if (!(d2 <= radius * radius)) continue;
-    found.push({ i, score: Math.sqrt(d2) + (classes[i] === CLASS_INDEX.starlink ? STARLINK_HANDICAP : 0) });
+    const isUnderneath = classes[i] === CLASS_INDEX.starlink && !onTop.includes(i);
+    found.push({ i, score: Math.sqrt(d2) + (isUnderneath ? STARLINK_HANDICAP : 0) });
   }
   return found
     .sort((a, b) => a.score - b.score)
@@ -59,6 +67,8 @@ export class SatLayer {
   labels: Box[] = [];
   /** Index of the satellite a click would pick, which gets a thin ring, or -1. */
   target = -1;
+  /** Indexes of the selected satellite and its launch siblings, which stay bright while the rest dim, or null. */
+  highlight: { selected: number; siblings: readonly number[] } | null = null;
   private readonly ctx: CanvasRenderingContext2D;
   private catalog: Catalog | null = null;
   /** Satellite indexes grouped by class, in draw order. */
@@ -79,6 +89,7 @@ export class SatLayer {
   setCatalog(catalog: Catalog) {
     this.catalog = catalog;
     this.target = -1;
+    this.highlight = null;
     this.groups = CLASSES.map((_, c) => {
       const members: number[] = [];
       for (let i = 0; i < catalog.classes.length; i++) if (catalog.classes[i] === c) members.push(i);
@@ -108,6 +119,7 @@ export class SatLayer {
     // Class sizes apply as written at the reference scale. Dots grow slowly as the map gets bigger, and
     // shrink on phones so land stays visible.
     const grow = Math.pow(scale / REFERENCE_SCALE, 0.33);
+    const opacity = this.highlight ? DIMMED : 1;
 
     this.groups.forEach((members, c) => {
       const cls = CLASSES[c];
@@ -116,7 +128,7 @@ export class SatLayer {
       const half = size / 2;
       // Squares are quickest and look the same as circles at small sizes; bigger dots are drawn round.
       const round = cls.size > 2 || size > 2.5;
-      ctx.globalAlpha = cls.alpha;
+      ctx.globalAlpha = cls.alpha * opacity;
       ctx.fillStyle = cls.color;
       if (round) ctx.beginPath();
       for (const i of members) {
@@ -154,6 +166,7 @@ export class SatLayer {
       }
       if (round) ctx.fill();
     });
+    if (this.highlight) this.drawHighlight(this.highlight, grow);
     ctx.globalAlpha = 1;
     this.labels = drawGridLabels(ctx, view, this.panels); // above the dots, which would otherwise cover the text
 
@@ -179,6 +192,33 @@ export class SatLayer {
       ctx.arc(px, py, 8, 0, TWO_PI);
       ctx.stroke();
       this.label(selection.id === ISS_ID ? 'ISS' : selection.name, px, py, 12);
+    }
+  }
+
+  /** Redraws the selected satellite as usual, then its launch siblings large and outlined, over the dimmed dots. */
+  private drawHighlight({ selected, siblings }: NonNullable<SatLayer['highlight']>, grow: number) {
+    const { ctx, sx, sy } = this;
+    const { classes } = this.catalog!;
+    const dot = (i: number, size: number) => {
+      ctx.fillStyle = CLASSES[classes[i]].color;
+      ctx.beginPath();
+      ctx.arc(sx[i], sy[i], size / 2, 0, TWO_PI);
+      ctx.fill();
+    };
+    if (Number.isFinite(sx[selected])) {
+      ctx.globalAlpha = CLASSES[classes[selected]].alpha;
+      dot(selected, CLASSES[classes[selected]].size * grow);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = TEXT;
+    ctx.lineWidth = 1;
+    for (const i of siblings) {
+      if (!Number.isFinite(sx[i])) continue;
+      const size = Math.max(SIBLING_SIZE, CLASSES[classes[i]].size * grow);
+      dot(i, size);
+      ctx.beginPath();
+      ctx.arc(sx[i], sy[i], size / 2 + 0.5, 0, TWO_PI);
+      ctx.stroke();
     }
   }
 
@@ -228,6 +268,7 @@ export class SatLayer {
 
   /** Indexes of the drawn satellites within reach of a screen point, nearest first. */
   near(px: number, py: number, radius: number): number[] {
-    return this.catalog ? nearest(this.sx, this.sy, this.catalog.classes, px, py, radius) : [];
+    if (!this.catalog) return [];
+    return nearest(this.sx, this.sy, this.catalog.classes, px, py, radius, this.highlight?.siblings);
   }
 }

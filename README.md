@@ -2,12 +2,15 @@
 
 This site shows the live position of every active satellite, about 17,000 of them, on a 2D map: https://jjohns2950.github.io/satellite-map/
 
+It also shows 467 objects that CelesTrak's list of them leaves out, mostly classified satellites, from orbits measured by hobbyists.
+
 ## What it shows
 
 - Each dot is one satellite, placed at the point on Earth directly below it and colored by class. Starlink, about two thirds of the total, is drawn smaller and dimmer so the rest stay visible.
 - The legend filters by class and counts the satellites in each. Search takes a name or a NORAD catalog number.
 - Clicking or tapping a satellite shows its altitude, speed, position, orbit and launch number (the year and that year's count, such as 2022-053), plus its path over the ground for the last orbit (dashed) and the next one (solid).
 - The details start with what the satellite is: its purpose, owner, country, maker and launch date, from the GCAT catalog, with the date of GCAT's last update. Where GCAT has no confirmed match, they say "unknown". See [Identities](#identities).
+- Purple marks an object known only from hobbyist observers: a dot, or a ring if its orbit is old. Its details say where the orbit comes from and when the object was last observed. See [Hobbyist orbits](#hobbyist-orbits).
 - Shift-clicking adds a satellite to the ones already selected, so several orbits show at once, and shift-clicking it again takes it out. The details and launch siblings are those of the one added last. Holding `Shift` while choosing a search result adds it too. A plain click goes back to one. There is no touch equivalent.
 - Selecting a satellite also highlights its launch siblings, the other active satellites from the same launch, and dims the rest. The "Launch siblings" button in the details counts them and turns the highlight on and off.
 - The International Space Station (ISS) and the Chinese one, Tiangong (CSS), are always labeled. Each is one dot, although the data lists its modules and docked craft as satellites of their own. A station's launch is that of its first module: 1998 for the ISS, 2021 for Tiangong. Its details list everything attached, each with its own launch year, and searching for any of them opens the station. Its identity is that of the first module, and says so.
@@ -22,6 +25,8 @@ The first matching rule sets the class:
 
 | Class | Rule |
 | --- | --- |
+| Hobbyist, old orbits | From hobbyist observers, last observed more than 60 days ago in low orbit, or two years ago in a higher one |
+| Hobbyist orbits | Everything else from hobbyist observers |
 | Space stations | NORAD 25544 (ISS) and 48274 (Tiangong), the first module of each |
 | Starlink, OneWeb | Name |
 | Highly elliptical | Eccentricity of 0.25 or more |
@@ -48,11 +53,23 @@ The first matching rule sets the class:
 
 Orbital data comes from [CelesTrak's active-satellite list](https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv) in OMM CSV format, which carries six-digit catalog numbers.
 
+Orbits of objects that CelesTrak does not list come from [Mike McCants' files](https://mmccants.org/tles/), made from the observations of the SeeSat-L list. They are in the older TLE format, which the site converts to CelesTrak's fields.
+
 Identities come from [GCAT](https://planet4589.org/space/gcat), the General Catalog of Artificial Space Objects by Jonathan McDowell, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The site publishes a shortened copy: codes are spelled out, four country names are corrected or written in full, and most fields are left out.
 
 The map comes from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain. Land outlines are from the `world-atlas` package, and everything else is from [Natural Earth 5.1.2](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2). Borders, names and disputed areas are shown as Natural Earth gives them, except that 11 disputed reefs, buffer zones and leased bases it lists among countries are not named. City positions are Natural Earth's too, and can be a few hundredths of a degree from the center of town.
 
 CelesTrak updates every two hours, allows one download per update and blocks addresses that repeat requests. The browser therefore never contacts CelesTrak; it reads a copy published with the site.
+
+## Hobbyist orbits
+
+All 467 objects in the files are included (25 December 2026). Where CelesTrak has an object too, only CelesTrak's orbit is used, which so far is never.
+
+- **Age.** One file, `classfd`, gives each orbit as last observed. The other, `inttles`, carries 65 of them forward to today. The map uses the second for the position and the first for the "last observed" date, because the second is dated today even for an object last seen seven years ago.
+- **Old orbits.** The limits of 60 days and two years are a judgment, not a measured error. The legend can hide the old ones.
+- **No position.** The orbit model cannot place six objects, whose orbits are too old. Search still finds them.
+- **Temporary numbers.** 162 objects have a number from 90000 to 99999, which observers give to what they cannot match to the catalog. Most are Starshield satellites. Some may be the same satellite as another one on the map. Their identity and launch are unknown.
+- **Came down.** GCAT has five of them as no longer in orbit. Their details give the date.
 
 ## Identities
 
@@ -75,17 +92,22 @@ Names are GCAT's, some of them in the original language. The browser downloads i
 
 One workflow, [`deploy.yml`](.github/workflows/deploy.yml), does everything:
 
-| Trigger | Orbits | Identities | Deploys |
-| --- | --- | --- | --- |
-| Every two hours, or a manual run | One CelesTrak request | See below | Only if either download is new and valid |
-| Push to `main` | The live site's copy, or `seed/` if there is no live site | See below | Yes |
+| Trigger | CelesTrak orbits | Deploys |
+| --- | --- | --- |
+| Every two hours, or a manual run | One CelesTrak request | Only if a download from any source is new and valid |
+| Push to `main` | The live site's copy, or `seed/` if there is no live site | Yes |
 
-Every run uses the live site's identities while they are less than a day old. After that it asks GCAT whether anything has changed, and downloads its tables (26 MB) only if so.
+Every run, whatever started it, also updates the other two sources:
+
+- Hobbyist orbits: it asks whether either file has changed, and downloads them (26 KB) if so.
+- Identities: it uses the live site's copy while that is less than a day old. After that it asks GCAT whether anything has changed, and downloads its tables (26 MB) only if so.
+
+What can go wrong:
 
 - If CelesTrak says its data has not changed, the run ends cleanly and the site stays as it was.
 - If the CelesTrak download fails in any other way, the site keeps its last good orbits, the run fails and GitHub notifies the owner. The script never retries.
-- If GCAT fails, the site keeps its last good identities and the run only shows a warning. Once they are more than two weeks old, the run fails and GitHub notifies the owner.
-- Neither failure holds back new data from the other source.
+- If GCAT or the hobbyist site fails, the site keeps its last good copy and the run only shows a warning. Once that copy is more than two weeks old, the run fails and GitHub notifies the owner.
+- No failure holds back new data from another source.
 - An open page checks for new data every 30 minutes and swaps it in without reloading. It shows a warning when the data is more than 24 hours old.
 
 **GitHub pauses scheduled workflows after 60 days without repository activity.** The site stays up, but its data stops updating. To restart it, open the repository's Actions tab, select "Refresh and deploy" and choose "Enable workflow". The command line does the same:
@@ -107,7 +129,11 @@ Positions are approximate. Do not use them for collision avoidance.
 
 ## Development
 
-Node 22.18 or later is required. Local builds use the snapshots in `seed/`, so they never contact CelesTrak or GCAT.
+Node 22.18 or later is required. Local builds use the snapshots in `seed/`, so they never contact CelesTrak or GCAT. There is no snapshot of the hobbyist orbits, so local builds show none. To add them, run this first:
+
+```bash
+SITE_URL=https://jjohns2950.github.io/satellite-map node scripts/update-hobbyist.mjs
+```
 
 ```bash
 npm ci

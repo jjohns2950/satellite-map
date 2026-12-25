@@ -22,7 +22,7 @@ export interface Catalog {
 }
 
 export type ToWorker =
-  | { type: 'load'; url: string; key: string }
+  | { type: 'load'; url: string; hobbyistUrl: string; key: string }
   | { type: 'propagate'; gen: number; time: number; buffer?: ArrayBuffer }
   | { type: 'detail'; id: number };
 

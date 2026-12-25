@@ -17,6 +17,8 @@ export interface Identity {
   launched: string | null;
   /** Launch ID, such as 2014-058. */
   launch: string | null;
+  /** When it came down. Null if it is still in space. */
+  down: string | null;
 }
 
 export interface Identities {
@@ -51,6 +53,7 @@ export function readIdentity(file: IdentityFile): Identities {
         purpose: texts[file.purpose[row]],
         launched: texts[file.launched[row]],
         launch: texts[file.launch[row]],
+        down: texts[file.down[row]],
       };
     },
   };
@@ -75,6 +78,7 @@ export function identityRows(identity: Identity | null, omm: Omm): [label: strin
   );
   if (identity?.launched) rows.push(['Launch date', identity.launched]);
   if (identity?.launch && launchId(omm) === null) rows.push(['Launch number', identity.launch]);
+  if (identity?.down) rows.push(['Came down', identity.down]);
   return rows;
 }
 

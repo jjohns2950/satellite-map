@@ -20,6 +20,8 @@ export type Omm = {
   BSTAR: number;
   MEAN_MOTION_DOT: number;
   MEAN_MOTION_DDOT: number;
+  /** Only on orbits from hobbyists: when the object was last seen, or null if unknown. EPOCH can be later. */
+  OBSERVED?: string | null;
 };
 
 /** Parses CelesTrak's OMM CSV. Catalog numbers are plain integers, so six digits need no special case. */
@@ -52,17 +54,37 @@ export function apogeeKm(o: Omm): number {
   return Math.cbrt(MU / (n * n)) * (1 + o.ECCENTRICITY) - EARTH_RADIUS_KM;
 }
 
-export const classOf = (o: Omm): ClassId =>
-  classify({
+export function classOf(o: Omm, now = Date.now()): ClassId {
+  if (isHobbyist(o)) return isOldOrbit(o, now) ? 'hobbyistOld' : 'hobbyist';
+  return classify({
     noradId: o.NORAD_CAT_ID,
     name: o.OBJECT_NAME,
     eccentricity: o.ECCENTRICITY,
     periodMin: periodMinutes(o),
     apogeeKm: apogeeKm(o),
   });
+}
 
-/** EPOCH is UTC but carries no suffix, which Date would otherwise read as local time. */
-export const epochMs = (o: Omm) => Date.parse(o.EPOCH.endsWith('Z') ? o.EPOCH : `${o.EPOCH}Z`);
+/** Times are UTC but carry no suffix, and Date would otherwise read them as local time. */
+const utcMs = (time: string) => Date.parse(time.endsWith('Z') ? time : `${time}Z`);
+export const epochMs = (o: Omm) => utcMs(o.EPOCH);
+
+/** Whether an orbit comes from hobbyist observers and not from CelesTrak. */
+export const isHobbyist = (o: Omm) => o.OBSERVED !== undefined;
+
+/** When the orbit was measured. For a hobbyist's that is the last observation, or NaN if unknown. */
+export const observedMs = (o: Omm) => (o.OBSERVED === undefined ? epochMs(o) : o.OBSERVED === null ? NaN : utcMs(o.OBSERVED));
+
+/** Observers number objects they have not matched to the US catalog from 90000 to 99999, which it does not use. */
+export const hasTemporaryNumber = (o: Omm) => isHobbyist(o) && o.NORAD_CAT_ID >= 90_000 && o.NORAD_CAT_ID < 100_000;
+
+/** Low orbits decay and change quickly. High ones keep their shape for years. The limits are a judgment. */
+const OLD_LOW_MS = 60 * 86_400_000;
+const OLD_HIGH_MS = 730 * 86_400_000;
+
+/** Whether an orbit was measured too long ago to trust the position. */
+export const isOldOrbit = (o: Omm, now: number) =>
+  !(now - observedMs(o) <= (apogeeKm(o) < 2000 ? OLD_LOW_MS : OLD_HIGH_MS));
 
 /**
  * Satellites released from the ISS carry its designator, 1998-067, with other piece letters. They went up

@@ -1,4 +1,4 @@
-export type ClassId = 'station' | 'starlink' | 'oneweb' | 'heo' | 'geo' | 'leo' | 'other';
+export type ClassId = 'station' | 'starlink' | 'oneweb' | 'heo' | 'geo' | 'leo' | 'other' | 'hobbyist' | 'hobbyistOld';
 
 export interface SatClass {
   id: ClassId;
@@ -7,6 +7,8 @@ export interface SatClass {
   /** Dot size in CSS pixels at zoom 1. */
   size: number;
   alpha: number;
+  /** Drawn as a ring instead of a dot. */
+  hollow?: true;
 }
 
 /**
@@ -21,6 +23,9 @@ export const CLASSES: readonly SatClass[] = [
   { id: 'other', label: 'Medium and other', color: '#f2e868', size: 2.8, alpha: 1 },
   { id: 'geo', label: 'Geosynchronous', color: '#d9560f', size: 2.8, alpha: 1 },
   { id: 'heo', label: 'Highly elliptical', color: '#dc80d6', size: 3.2, alpha: 1 },
+  // The same color twice: the ring tells them apart, on the map and in the legend.
+  { id: 'hobbyistOld', label: 'Hobbyist, old orbits', color: '#a83cf5', size: 4.2, alpha: 1, hollow: true },
+  { id: 'hobbyist', label: 'Hobbyist orbits', color: '#a83cf5', size: 3.6, alpha: 1 },
   { id: 'station', label: 'Space stations', color: '#ffffff', size: 5, alpha: 1 },
 ];
 
@@ -43,7 +48,7 @@ export interface ClassInput {
   apogeeKm: number;
 }
 
-/** The order of these tests matters: the first match wins. */
+/** For satellites from CelesTrak. The order of these tests matters: the first match wins. */
 export function classify(s: ClassInput): ClassId {
   if (STATIONS.has(s.noradId)) return 'station';
   if (/^STARLINK\b/i.test(s.name)) return 'starlink';

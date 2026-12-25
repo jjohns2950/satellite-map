@@ -108,6 +108,13 @@ describe('drawing launch siblings', () => {
     expect(at(2)).toHaveLength(3);
   });
 
+  it('draws old hobbyist orbits as rings', () => {
+    const { hobbyist, hobbyistOld } = CLASS_INDEX;
+    const at = scene([leo, hobbyist, hobbyistOld]).draw();
+    expect(at(1)).toMatchObject([{ kind: 'fill', color: CLASSES[hobbyist].color }]);
+    expect(at(2)).toMatchObject([{ kind: 'stroke', color: CLASSES[hobbyistOld].color }]);
+  });
+
   it('forgets the highlight when the list of satellites changes', () => {
     const { layer } = scene([leo, starlink]);
     layer.highlight = { selected: 0, siblings: [1] };

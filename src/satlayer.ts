@@ -127,7 +127,7 @@ export class SatLayer {
       const size = cls.size * grow;
       const half = size / 2;
       // Squares are quickest and look the same as circles at small sizes; bigger dots are drawn round.
-      const round = cls.size > 2 || size > 2.5;
+      const round = cls.hollow || cls.size > 2 || size > 2.5;
       ctx.globalAlpha = cls.alpha * opacity;
       ctx.fillStyle = cls.color;
       if (round) ctx.beginPath();
@@ -164,7 +164,13 @@ export class SatLayer {
           ctx.fillRect(px - half, py - half, size, size);
         }
       }
-      if (round) ctx.fill();
+      if (cls.hollow) {
+        ctx.strokeStyle = cls.color;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else if (round) {
+        ctx.fill();
+      }
     });
     if (this.highlight) this.drawHighlight(this.highlight, grow);
     ctx.globalAlpha = 1;

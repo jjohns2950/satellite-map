@@ -1,10 +1,11 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdentityFile } from '../scripts/identity.mjs';
-import { GCAT_URL, isOverdue, updateIdentity } from '../scripts/update-identity.mjs';
+import { GCAT_URL, updateIdentity } from '../scripts/update-identity.mjs';
+import { isOverdue } from '../scripts/update-source.mjs';
 
 const seedText = readFileSync(new URL('../seed/identity.json', import.meta.url), 'utf8');
 const seedFile = JSON.parse(seedText) as IdentityFile;
@@ -76,6 +77,12 @@ describe('updating identities from GCAT', () => {
     expect(await run()).toEqual({ status: 'updated', count: 25_009 });
     expect(asked.map((a) => a.name).sort()).toEqual(['orgs', 'psatcat', 'psatcat100k', 'satcat', 'satcat100k']);
     expect(await written()).toMatchObject({ fetchedAt: now().toISOString(), etag: '"new"', updated: '24 Dec 2026' });
+  });
+
+  it('includes what has come down if hobbyists still list it', async () => {
+    await writeFile(join(dir, 'hobbyist.json'), JSON.stringify({ objects: [{ NORAD_CAT_ID: 2 }] }));
+    const { run } = web(status(404), good);
+    expect(await run()).toEqual({ status: 'updated', count: 25_010 });
   });
 
   it('downloads everything the first time, when the site has no copy', async () => {

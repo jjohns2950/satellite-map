@@ -15,12 +15,12 @@
  *   texts: (string | null)[],
  *   ids: number[], name: string[],
  *   owner: number[], country: number[], maker: number[], purpose: number[], launched: number[],
- *   launch: number[], piece: number[],
+ *   launch: number[], piece: number[], down: number[],
  * }} IdentityFile
  */
 
 const COLUMNS = {
-  satcat: ['JCAT', 'Satcat', 'Launch_Tag', 'Piece', 'Type', 'Name', 'LDate', 'Status', 'Owner', 'State', 'Manufacturer'],
+  satcat: ['JCAT', 'Satcat', 'Launch_Tag', 'Piece', 'Type', 'Name', 'LDate', 'DDate', 'Status', 'Owner', 'State', 'Manufacturer'],
   psatcat: ['JCAT', 'Class', 'Category'],
   orgs: ['Code', 'ShortName', 'Name', 'ShortEName', 'EName'],
 };
@@ -108,6 +108,13 @@ const dateText = (/** @type {string} */ s) => {
   return m ? `${m[3]} ${m[2]} ${m[1]}` : null;
 };
 
+/** As much of a date as GCAT gives, such as "Jan 1958 (uncertain)" for "1958 Jan?". */
+const downText = (/** @type {string} */ s) => {
+  const m = /^(\d{4})(?: ([A-Z][a-z]{2}))?(?: +(\d{1,2}))?/.exec(s.trim());
+  if (!m) return 'date unknown';
+  return [m[3], m[2], m[1]].filter(Boolean).join(' ') + (s.includes('?') ? ' (uncertain)' : '');
+};
+
 const launchOf = (/** @type {string} */ s) => /^\d{4}-\d{3}(?!\d)/.exec(s)?.[0] ?? null;
 
 /**
@@ -128,12 +135,14 @@ export function purposeText(cls, category) {
 }
 
 /**
- * Lists every object still in space that GCAT ties to a US catalog number for certain.
+ * Lists every object still in space that GCAT ties to a US catalog number for certain, and those in `alsoIds`
+ * even if they have come down.
  * @param {GcatTables} tables
- * @param {{ fetchedAt?: string, etag?: string | null }} [source]
+ * @param {{ fetchedAt?: string, etag?: string | null, alsoIds?: readonly number[] }} [source]
  * @returns {IdentityFile}
  */
-export function buildIdentity(tables, { fetchedAt = new Date().toISOString(), etag = null } = {}) {
+export function buildIdentity(tables, { fetchedAt = new Date().toISOString(), etag = null, alsoIds = [] } = {}) {
+  const wanted = new Set(alsoIds);
   const objects = [
     ...parseTable('satcat', tables.satcat, COLUMNS.satcat),
     ...parseTable('satcat100k', tables.satcat100k, COLUMNS.satcat),
@@ -195,14 +204,16 @@ export function buildIdentity(tables, { fetchedAt = new Date().toISOString(), et
     launched: [],
     launch: [],
     piece: [],
+    down: [],
   };
   const kept = objects
     // Where GCAT cannot tell which tracked object a satellite is, Satcat holds "NNA" and not a number. GCAT's
     // own serial number, JCAT, still looks like a match for some of those, so it must not be used.
     .filter((o) => /^\d+$/.test(o.Satcat.trim()))
     // The ninth character of the type is "?" if the match is a guess. Z marks entries with no real object.
-    .filter((o) => o.Type[8] !== '?' && o.Type[0] !== 'Z' && !GONE.has(o.Status.trim()))
-    .map((o) => ({ ...o, id: Number(o.Satcat) }))
+    .filter((o) => o.Type[8] !== '?' && o.Type[0] !== 'Z')
+    .map((o) => ({ ...o, id: Number(o.Satcat), isGone: GONE.has(o.Status.trim()) }))
+    .filter((o) => !o.isGone || wanted.has(o.id))
     .sort((a, b) => a.id - b.id);
   let last = 0;
   for (const o of kept) {
@@ -219,11 +230,14 @@ export function buildIdentity(tables, { fetchedAt = new Date().toISOString(), et
     file.launched.push(add(date && o.Type[8] === 'U' ? `${date} (uncertain)` : date));
     file.launch.push(add(o.Type[8] === 'X' ? null : launchOf(o.Launch_Tag)));
     file.piece.push(add(launchOf(o.Piece)));
+    file.down.push(add(o.isGone ? downText(o.DDate) : null));
   }
   return file;
 }
 
-const LISTS = /** @type {const} */ (['ids', 'name', 'owner', 'country', 'maker', 'purpose', 'launched', 'launch', 'piece']);
+const LISTS = /** @type {const} */ (
+  ['ids', 'name', 'owner', 'country', 'maker', 'purpose', 'launched', 'launch', 'piece', 'down']
+);
 
 /**
  * Whether a file is complete enough to publish in place of the last one.

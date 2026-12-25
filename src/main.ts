@@ -4,10 +4,20 @@ import { CLASSES } from './classes.ts';
 import { SimClock } from './clock.ts';
 import { DetailStore } from './detail.ts';
 import { PositionFeed, search, type SearchHit } from './feed.ts';
-import { ageText, dataAge, lat, launchText, lon } from './format.ts';
+import { ageText, dataAge, lat, launchText, lon, orbitNotes } from './format.ts';
 import type { Box } from './graticule.ts';
 import { IdentityStore, identityRows } from './identity.ts';
-import { classOf, epochMs, launchId, launchYear, periodMinutes, siblingsOf, type Omm } from './omm.ts';
+import {
+  classOf,
+  hasTemporaryNumber,
+  isHobbyist,
+  launchId,
+  launchYear,
+  observedMs,
+  periodMinutes,
+  siblingsOf,
+  type Omm,
+} from './omm.ts';
 import { groundTrack, stateAt, toSatrec } from './orbit.ts';
 import { Picked } from './picked.ts';
 import { Press } from './press.ts';
@@ -58,7 +68,12 @@ async function checkForData() {
     const next = (await response.json()) as Meta;
     if (meta && !(Date.parse(next.fetchedAt) > Date.parse(meta.fetchedAt))) return;
     pendingMeta.set(next.fetchedAt, next);
-    send({ type: 'load', key: next.fetchedAt, url: `${DATA_URL}active.csv?v=${encodeURIComponent(next.fetchedAt)}` });
+    send({
+      type: 'load',
+      key: next.fetchedAt,
+      url: `${DATA_URL}active.csv?v=${encodeURIComponent(next.fetchedAt)}`,
+      hobbyistUrl: `${DATA_URL}hobbyist.json`,
+    });
   } catch (error) {
     loadFailed(error instanceof Error ? error.message : String(error));
   }
@@ -138,6 +153,7 @@ const countEls = CLASSES.map((cls, index) => {
   button.type = 'button';
   button.setAttribute('aria-pressed', 'true');
   button.style.setProperty('--c', cls.color);
+  button.classList.toggle('hollow', cls.hollow === true);
   const label = Object.assign(document.createElement('span'), { textContent: cls.label });
   const count = Object.assign(document.createElement('span'), { className: 'num', textContent: '' });
   button.append(document.createElement('i'), label, count);
@@ -229,6 +245,7 @@ const rows = Object.fromEntries(
   ).map(([key, label]) => [key, addRow($('p-list'), label)]),
 ) as Record<string, HTMLElement>;
 rows.launch.className = 'whole';
+const setLabel = (row: HTMLElement, label: string) => (row.previousElementSibling!.textContent = label);
 
 /** Takes in a satellite's data: one that was asked for, or new data for one that is selected. */
 function receiveDetail(id: number, omm: Omm | null) {
@@ -267,7 +284,12 @@ function showDetails() {
   const { id, omm, name, classIndex } = picked.main;
   $('p-name').textContent = name;
   updateLaunch();
+  setLabel(rows.id, hasTemporaryNumber(omm) ? 'Temporary ID' : 'NORAD ID');
   rows.id.textContent = String(id);
+  setLabel(rows.age, isHobbyist(omm) ? 'Last observed' : 'Data age');
+  $('orbit-notes').replaceChildren(
+    ...orbitNotes(omm, Date.now()).map((text) => Object.assign(document.createElement('p'), { className: 'note', textContent: text })),
+  );
   rows.class.textContent = CLASSES[classIndex].label;
   rows.incl.textContent = `${omm.INCLINATION.toFixed(2)}°`;
   const period = periodMinutes(omm);
@@ -289,7 +311,7 @@ function showIdentity() {
   identities.want(meta.fetchedAt);
   const { id, omm } = picked.main;
   const { state, updated } = identities;
-  const identity = identities.find(id, omm.OBJECT_ID);
+  const identity = hasTemporaryNumber(omm) ? null : identities.find(id, omm.OBJECT_ID);
   $('identity-title').textContent = `Identity, from GCAT${updated ? ` (${updated})` : ''}`;
   $('identity-list').replaceChildren();
   if (state === 'ready') {
@@ -298,7 +320,11 @@ function showIdentity() {
   $('identity-note').textContent = {
     loading: 'Loading…',
     failed: 'Could not load this. Trying again soon.',
-    ready: identity ? '' : 'GCAT has no confirmed match for this catalog number.',
+    ready: identity
+      ? ''
+      : hasTemporaryNumber(omm)
+        ? 'Without a catalog number it cannot be looked up in GCAT.'
+        : 'GCAT has no confirmed match for this catalog number.',
   }[state];
   $('identity-note').hidden = $('identity-note').textContent === '';
   // GCAT's date says more than the year does, and its launch number replaces an unknown one.
@@ -369,7 +395,9 @@ function updateSelected(force = false) {
   setText(rows.speed, state ? `${state.speedKmS.toFixed(2)} km/s` : 'unknown');
   setText(rows.lat, state ? lat(state.lat) : 'unknown');
   setText(rows.lon, state ? lon(state.lon) : 'unknown');
-  setText(rows.age, ageText(now - epochMs(picked.main.omm)));
+  const { omm } = picked.main;
+  const age = now - observedMs(omm);
+  setText(rows.age, Number.isNaN(age) ? 'unknown' : isHobbyist(omm) && age > 0 ? `${ageText(age)} ago` : ageText(age));
 }
 
 $('p-close').onclick = deselect;

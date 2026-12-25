@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       built: ${{ steps.upload.outcome == 'success' }}
-      failed: ${{ steps.fetch.outcome == 'failure' || steps.identity.outputs.overdue == 'true' }}
+      failed: ${{ steps.fetch.outcome == 'failure' || steps.hobbyist.outputs.overdue == 'true' || steps.identity.outputs.overdue == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -36,36 +36,50 @@ jobs:
       - uses: actions/configure-pages@v6
         id: pages
 
-      # Schedule and manual runs: one CelesTrak request. A failure must not hold back the other source, so the
-      # run carries on, and the report job fails it at the end.
+      # Schedule and manual runs: one CelesTrak request. A failure must not hold back the other sources, so
+      # the run carries on, and the report job fails it at the end.
       - name: Fetch new data from CelesTrak
         id: fetch
         if: github.event_name != 'push'
         continue-on-error: true
         run: node scripts/fetch-data.mjs
 
-      # Asks GCAT at most once a day. If that fails, the live copy is used. Stops the job only if that fails too.
+      # In the next two steps, a source that fails leaves the live copy in use. They stop the job only if the live
+      # copy cannot be read either.
+      - name: Update hobbyist orbits
+        id: hobbyist
+        run: node scripts/update-hobbyist.mjs
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+
+      # Asks GCAT at most once a day. Comes after the hobbyist orbits because it looks up what they list.
       - name: Update identities from GCAT
         id: identity
         run: node scripts/update-identity.mjs
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
 
+      # With nothing new, nothing is built or deployed and the last good site stays live.
+      - name: See whether there is anything to deploy
+        id: news
+        if: >-
+          github.event_name == 'push' || steps.fetch.outputs.status == 'updated' ||
+          steps.hobbyist.outputs.status == 'updated' || steps.identity.outputs.status == 'updated'
+        run: echo "any=true" >> "$GITHUB_OUTPUT"
+
       # Pushes never contact CelesTrak.
-      - name: Reuse live orbits
-        if: steps.fetch.outputs.status != 'updated' && (github.event_name == 'push' || steps.identity.outputs.status == 'updated')
+      - name: Reuse live CelesTrak orbits
+        if: steps.news.outputs.any == 'true' && steps.fetch.outputs.status != 'updated'
         run: node scripts/reuse-data.mjs
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
 
-      # With nothing new, nothing is built or deployed and the last good site stays live.
       - name: Build
-        id: build
-        if: github.event_name == 'push' || steps.fetch.outputs.status == 'updated' || steps.identity.outputs.status == 'updated'
+        if: steps.news.outputs.any == 'true'
         run: npm run build
       - uses: actions/upload-pages-artifact@v5
         id: upload
-        if: steps.build.outcome == 'success'
+        if: steps.news.outputs.any == 'true'
         with:
           path: dist
 

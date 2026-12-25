@@ -17,6 +17,7 @@ const file: IdentityFile = {
   launched: [5, 0, 5],
   launch: [6, 0, 6],
   piece: [6, 0, 7],
+  down: [0, 0, 0],
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -33,6 +34,7 @@ describe('looking up an identity', () => {
       purpose: null,
       launched: null,
       launch: null,
+      down: null,
     });
     expect(find(100_007)?.name).toBe('Released');
     expect(find(6)).toBeNull();
@@ -135,6 +137,7 @@ describe('the details', () => {
     purpose: 'Weather (civil government)',
     launched: '18 Nov 2017',
     launch: '2017-073',
+    down: null,
   };
   const omm = { ...byId(43013), OBJECT_NAME: 'NOAA 20', OBJECT_ID: '2017-073A' };
   const labels = (rows: [string, string][]) => rows.map(([label]) => label);
@@ -161,6 +164,10 @@ describe('the details', () => {
   it('say unknown for a single thing GCAT does not have', () => {
     expect(identityRows({ ...known, maker: null }, omm)).toContainEqual(['Maker', 'unknown']);
     expect(labels(identityRows({ ...known, launched: null }, omm))).not.toContain('Launch date'); // the year is shown
+  });
+
+  it('say when GCAT has it as no longer in orbit', () => {
+    expect(identityRows({ ...known, down: '3 Jul 2024' }, omm).at(-1)).toEqual(['Came down', '3 Jul 2024']);
   });
 
   it('start with the name in GCAT if it is another one', () => {

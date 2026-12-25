@@ -1,35 +1,52 @@
 import type { SatRec } from 'satellite.js';
 import { CLASSES, CLASS_INDEX } from './classes.ts';
+import { readHobbyists, withoutListed } from './hobbyist.ts';
 import { classOf, launchId, parseOmmCsv, type Omm } from './omm.ts';
 import { propagateAll, toSatrec } from './orbit.ts';
 import type { FromWorker, ToWorker } from './protocol.ts';
 import { groupStations } from './stations.ts';
 
 let omms: Omm[] = [];
+/** The last hobbyist orbits that loaded. */
+let hobbyists: Omm[] = [];
 let satrecs: (SatRec | null)[] = [];
 let classes = new Uint8Array(0);
 
 const post = (message: FromWorker, transfer: Transferable[] = []) =>
   (self as unknown as Worker).postMessage(message, transfer);
 
-async function load(url: string, key: string) {
+function satrecOf(o: Omm): SatRec | null {
   try {
-    const response = await fetch(url);
+    return toSatrec(o);
+  } catch {
+    return null; // counted as dropped on every propagation
+  }
+}
+
+/** Keeps the orbits it has if new ones cannot be had, so that the map never waits on this source. */
+async function loadHobbyists(url: string) {
+  try {
+    const response = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    hobbyists = readHobbyists(await response.json());
+  } catch (error) {
+    console.warn('Hobbyist orbits did not load:', error);
+  }
+}
+
+async function load(url: string, hobbyistUrl: string, key: string) {
+  try {
+    const [response] = await Promise.all([fetch(url), loadHobbyists(hobbyistUrl)]);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const parsed = parseOmmCsv(await response.text());
     if (parsed.length === 0) throw new Error('the data file is empty');
-    const recs = parsed.map((o) => {
-      try {
-        return toSatrec(o);
-      } catch {
-        return null; // counted as dropped on every propagation
-      }
-    });
+    const recs = parsed.map(satrecOf);
     const { parts, attached } = groupStations(parsed, recs);
     const isShown = (_: unknown, i: number) => !attached.has(i);
     // Swap only once everything is ready; until here, propagation keeps using the old data.
-    omms = parsed.filter(isShown);
-    satrecs = recs.filter(isShown);
+    const others = withoutListed(hobbyists, parsed);
+    omms = [...parsed.filter(isShown), ...others];
+    satrecs = [...recs.filter(isShown), ...others.map(satrecOf)];
     classes = Uint8Array.from(omms, (o) => CLASS_INDEX[classOf(o)]);
     post({
       type: 'loaded',
@@ -50,7 +67,7 @@ async function load(url: string, key: string) {
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
   switch (data.type) {
     case 'load':
-      void load(data.url, data.key);
+      void load(data.url, data.hobbyistUrl, data.key);
       break;
     case 'propagate': {
       const bytes = satrecs.length * 3 * 4;

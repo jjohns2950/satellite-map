@@ -25,6 +25,7 @@ describe('building identities from GCAT', () => {
       purpose: 'Communications, signals intelligence (defense)',
       launched: '27 Sep 2014',
       launch: '2014-058',
+      down: null,
     });
   });
 
@@ -61,6 +62,20 @@ describe('building identities from GCAT', () => {
   it('leaves out what has come down', () => {
     expect(find(1)).toBeNull();
     expect(find(2)).toBeNull();
+  });
+
+  it('keeps what has come down if the map still shows it, with the date', () => {
+    const edit = (from = '', to = '') => {
+      expect(tables.satcat).toContain(from);
+      return readIdentity(buildIdentity({ ...tables, satcat: tables.satcat.replace(from, to) }, { alsoIds: [1, 2] })).find;
+    };
+    expect(edit()(1)).toMatchObject({ purpose: 'None (rocket stage)', down: '1 Dec 1957 (uncertain)' });
+    expect(edit()(2)?.down).toBe('4 Jan 1958 (uncertain)');
+    expect(edit('1958 Jan  4?', '1958 Jan  4 1210')(2)?.down).toBe('4 Jan 1958');
+    expect(edit('1958 Jan  4?', '1958 Jan?')(2)?.down).toBe('Jan 1958 (uncertain)');
+    expect(edit('1958 Jan  4?', '1958?')(2)?.down).toBe('1958 (uncertain)');
+    expect(edit('1958 Jan  4?', '-')(2)?.down).toBe('date unknown');
+    expect(edit()(40258)?.down).toBeNull();
   });
 
   it("carries the date of GCAT's own update", () => {
@@ -119,7 +134,7 @@ describe('checking a file before it is published', () => {
     texts: [null, 'x'] as (string | null)[],
     ids: column(n, 1),
     name: column(n, 'x'),
-    ...Object.fromEntries(['owner', 'country', 'maker', 'launched', 'launch', 'piece'].map((k) => [k, column(n, 1)])),
+    ...Object.fromEntries(['owner', 'country', 'maker', 'launched', 'launch', 'piece', 'down'].map((k) => [k, column(n, 1)])),
     purpose: [...column(purposes, 1), ...column(n - purposes, 0)],
   });
 

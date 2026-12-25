@@ -214,6 +214,10 @@ h1 {
   background: var(--c);
 }
 
+#classes .hollow i {
+  background: none;
+}
+
 #classes [aria-pressed='false'] {
   color: var(--muted);
   text-decoration: line-through;
@@ -221,6 +225,7 @@ h1 {
 
 #classes [aria-pressed='false'] i {
   background: none;
+  opacity: 0.6;
 }
 
 #dropped {

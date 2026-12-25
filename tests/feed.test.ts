@@ -55,10 +55,11 @@ describe('position feed', () => {
 
 describe('search', () => {
   const catalog = {
-    names: ['STARLINK-1008', 'SWISSCUBE', 'ISS (ZARYA)', 'STARLINK-10080', 'ISS (NAUKA)', 'X 25544'],
-    ids: Int32Array.from([44714, 35932, 25544, 101752, 49044, 7]),
-    classes: new Uint8Array(6),
-    launches: new Array(6).fill(null),
+    names: ['STARLINK-1008', 'SWISSCUBE', 'ISS (ZARYA)', 'STARLINK-10080', 'X 25544'],
+    ids: Int32Array.from([44714, 35932, 25544, 101752, 7]),
+    classes: new Uint8Array(5),
+    launches: new Array(5).fill(null),
+    parts: [{ station: 25544, id: 49044, name: 'ISS (NAUKA)', year: 2021 }],
   };
   const names = (q: string) => search(catalog, q).map((h) => h.name);
 
@@ -70,6 +71,13 @@ describe('search', () => {
   it('finds by NORAD ID, including six digits', () => {
     expect(names('25544')[0]).toBe('ISS (ZARYA)');
     expect(names('101752')).toEqual(['STARLINK-10080']);
+  });
+
+  it('finds what is attached to a station by name or NORAD ID, and opens the station', () => {
+    const nauka = { name: 'ISS (NAUKA)', id: 49044, opens: 25544 };
+    expect(search(catalog, 'nauka')).toEqual([nauka]);
+    expect(search(catalog, '49044')).toEqual([nauka]);
+    expect(search(catalog, 'zarya')).toEqual([{ name: 'ISS (ZARYA)', id: 25544, opens: 25544 }]);
   });
 
   it('returns nothing for blank or unknown text', () => {

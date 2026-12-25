@@ -64,6 +64,16 @@ export function stateAt(rec: SatRec, timeMs: number): SatState | null {
   return Object.values(state).every(Number.isFinite) ? state : null;
 }
 
+/** Distance between two satellites in km, or infinity if the orbit model fails for either. */
+export function distanceKm(a: SatRec, b: SatRec, timeMs: number): number {
+  const jd = jday(new Date(timeMs));
+  const p = sgp4(a, (jd - a.jdsatepoch) * MINUTES_PER_DAY)?.position;
+  const q = sgp4(b, (jd - b.jdsatepoch) * MINUTES_PER_DAY)?.position;
+  if (!p || !q) return Infinity;
+  const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+  return Number.isFinite(d) ? d : Infinity;
+}
+
 export type LonLat = [lon: number, lat: number];
 
 /** Ground track from `from` to `to`, sampled evenly in time. Failed samples are NaN and break the line. */

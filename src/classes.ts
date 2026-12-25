@@ -27,7 +27,8 @@ export const CLASSES: readonly SatClass[] = [
 export const CLASS_INDEX = Object.fromEntries(CLASSES.map((c, i) => [c.id, i])) as Record<ClassId, number>;
 
 export const ISS_ID = 25544;
-const STATION_IDS = new Set([ISS_ID, 48274]);
+/** The first module of each space station, which stands for all of it: Zarya and Tianhe. */
+export const STATION_IDS: ReadonlySet<number> = new Set([ISS_ID, 48274]);
 
 export interface ClassInput {
   noradId: number;

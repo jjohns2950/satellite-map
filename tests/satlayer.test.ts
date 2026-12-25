@@ -45,6 +45,7 @@ function scene(classes: number[]) {
     ids: Int32Array.from(classes, (_, i) => i + 1),
     classes: Uint8Array.from(classes),
     launches: classes.map(() => null),
+    parts: [],
   });
   const rad = (d: number) => (d * Math.PI) / 180;
   const positions = Float32Array.from(lons.flatMap((d) => [7000 * Math.cos(rad(d)), 7000 * Math.sin(rad(d)), 0]));
@@ -108,7 +109,7 @@ describe('drawing launch siblings', () => {
   it('forgets the highlight when the list of satellites changes', () => {
     const { layer } = scene([leo, starlink]);
     layer.highlight = { selected: 0, siblings: [1] };
-    layer.setCatalog({ names: [], ids: new Int32Array(0), classes: new Uint8Array(0), launches: [] });
+    layer.setCatalog({ names: [], ids: new Int32Array(0), classes: new Uint8Array(0), launches: [], parts: [] });
     expect(layer.highlight).toBeNull();
   });
 });

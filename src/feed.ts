@@ -76,9 +76,10 @@ export class PositionFeed {
 }
 
 export interface SearchHit {
-  index: number;
   name: string;
   id: number;
+  /** NORAD ID of what to show: the satellite itself, or the station it is attached to. */
+  opens: number;
 }
 
 const normalize = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -92,10 +93,8 @@ export function search(catalog: Catalog, query: string, limit = 20): SearchHit[]
   if (!q) return [];
   const isNumber = /^\d+$/.test(q);
   const ranked: { rank: number; hit: SearchHit }[] = [];
-  for (let index = 0; index < catalog.names.length; index++) {
-    const name = catalog.names[index];
+  const consider = (name: string, id: number, opens: number) => {
     const n = normalize(name);
-    const id = catalog.ids[index];
     let rank = -1;
     if (isNumber && String(id) === q) rank = 0;
     else if (n === q || n.startsWith(`${q} `)) rank = 1;
@@ -103,8 +102,10 @@ export function search(catalog: Catalog, query: string, limit = 20): SearchHit[]
     else if (isNumber && String(id).startsWith(q)) rank = 3;
     else if (n.includes(` ${q}`)) rank = 4;
     else if (n.includes(q)) rank = 5;
-    if (rank >= 0) ranked.push({ rank, hit: { index, name, id } });
-  }
+    if (rank >= 0) ranked.push({ rank, hit: { name, id, opens } });
+  };
+  catalog.names.forEach((name, i) => consider(name, catalog.ids[i], catalog.ids[i]));
+  for (const { name, id, station } of catalog.parts) consider(name, id, station);
   return ranked
     .sort((x, y) => x.rank - y.rank || x.hit.id - y.hit.id)
     .slice(0, limit)

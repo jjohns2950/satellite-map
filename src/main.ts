@@ -12,6 +12,7 @@ import { Press } from './press.ts';
 import { View, type ProjectionName } from './projection.ts';
 import type { Catalog, FromWorker, ToWorker } from './protocol.ts';
 import { SatLayer, type Selection } from './satlayer.ts';
+import { partName } from './stations.ts';
 
 const META_INTERVAL_MS = 30 * 60_000;
 const TRACK_SAMPLES = 360;
@@ -171,6 +172,15 @@ function deselect() {
   if (hadFocus) satsCanvas.focus();
 }
 
+/** One line of the details: a label, and the element that holds its value. */
+function addRow(list: HTMLElement, label: string): HTMLElement {
+  const dd = document.createElement('dd');
+  const div = document.createElement('div');
+  div.append(Object.assign(document.createElement('dt'), { textContent: label }), dd);
+  list.append(div);
+  return dd;
+}
+
 const rows = Object.fromEntries(
   (
     [
@@ -186,13 +196,7 @@ const rows = Object.fromEntries(
       ['launch', 'Launch number'],
       ['age', 'Data age'],
     ] as const
-  ).map(([key, label]) => {
-    const dd = document.createElement('dd');
-    const div = document.createElement('div');
-    div.append(Object.assign(document.createElement('dt'), { textContent: label }), dd);
-    $('p-list').append(div);
-    return [key, dd];
-  }),
+  ).map(([key, label]) => [key, addRow($('p-list'), label)]),
 ) as Record<string, HTMLElement>;
 rows.launch.className = 'whole';
 
@@ -221,6 +225,7 @@ function showDetail(omm: Omm) {
   rows.period.textContent = period < 180 ? `${period.toFixed(1)} min` : `${(period / 60).toFixed(2)} h`;
   rows.year.textContent = String(launchYear(omm) ?? 'unknown');
   rows.launch.textContent = launchId(omm) ?? 'unknown';
+  showParts(id);
   $('panel').hidden = false;
   if (isNew) $('panel').scrollTop = 0;
   layout(); // the panel may now cover part of the map
@@ -231,6 +236,17 @@ function showDetail(omm: Omm) {
   }
   if (isNew && centerNext) $('p-name').focus();
   centerNext = false;
+}
+
+/** Lists what is attached to a space station, each with its own launch year. Empty for anything else. */
+function showParts(id: number) {
+  const parts = catalog?.parts.filter((p) => p.station === id) ?? [];
+  $('attached').hidden = parts.length === 0;
+  $('attached-title').textContent = `${parts.length} attached, by launch year`;
+  $('attached-list').replaceChildren();
+  for (const { name, year } of parts) {
+    addRow($('attached-list'), partName(name)).textContent = String(year ?? 'unknown');
+  }
 }
 
 /** Whether to highlight launch siblings. Carries over from one selection to the next. */
@@ -334,11 +350,11 @@ function choose(hit: SearchHit) {
   q.value = '';
   closeResults();
   centerNext = true;
-  if (selected?.id === hit.id && selected.position) {
+  if (selected?.id === hit.opens && selected.position) {
     view.centerOn(...selected.position);
     centerNext = false;
   } else {
-    select(hit.id);
+    select(hit.opens);
   }
 }
 

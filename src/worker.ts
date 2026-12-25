@@ -3,6 +3,7 @@ import { CLASSES, CLASS_INDEX } from './classes.ts';
 import { classOf, launchId, parseOmmCsv, type Omm } from './omm.ts';
 import { propagateAll, toSatrec } from './orbit.ts';
 import type { FromWorker, ToWorker } from './protocol.ts';
+import { groupStations } from './stations.ts';
 
 let omms: Omm[] = [];
 let satrecs: (SatRec | null)[] = [];
@@ -24,18 +25,21 @@ async function load(url: string, key: string) {
         return null; // counted as dropped on every propagation
       }
     });
+    const { parts, attached } = groupStations(parsed, recs);
+    const isShown = (_: unknown, i: number) => !attached.has(i);
     // Swap only once everything is ready; until here, propagation keeps using the old data.
-    omms = parsed;
-    satrecs = recs;
-    classes = Uint8Array.from(parsed, (o) => CLASS_INDEX[classOf(o)]);
+    omms = parsed.filter(isShown);
+    satrecs = recs.filter(isShown);
+    classes = Uint8Array.from(omms, (o) => CLASS_INDEX[classOf(o)]);
     post({
       type: 'loaded',
       key,
       catalog: {
-        names: parsed.map((o) => o.OBJECT_NAME),
-        ids: Int32Array.from(parsed, (o) => o.NORAD_CAT_ID),
+        names: omms.map((o) => o.OBJECT_NAME),
+        ids: Int32Array.from(omms, (o) => o.NORAD_CAT_ID),
         classes: classes.slice(),
-        launches: parsed.map(launchId),
+        launches: omms.map(launchId),
+        parts,
       },
     });
   } catch (error) {

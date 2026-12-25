@@ -266,7 +266,8 @@ h2:focus-visible {
   color: var(--muted);
 }
 
-#p-list div {
+#p-list div,
+#attached-list div {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -324,6 +325,17 @@ dd {
 
 .key.ahead {
   margin-left: 10px;
+}
+
+#attached {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+h3 {
+  padding: 6px 10px 2px;
+  font-size: 13px;
+  font-weight: 400;
 }
 
 /* Time, view and credits */
@@ -475,12 +487,14 @@ footer {
   }
 
   /* The right column holds the longest row, the launch number. */
-  #p-list {
+  #p-list,
+  #attached-list {
     display: grid;
     grid-template-columns: 7fr 8fr;
   }
 
-  #p-list div {
+  #p-list div,
+  #attached-list div {
     gap: 6px;
   }
 

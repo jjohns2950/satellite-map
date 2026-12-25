@@ -8,7 +8,8 @@ This site shows the live position of every active satellite, about 17,000 of the
 - The legend filters by class and counts the satellites in each. Search takes a name or a NORAD catalog number.
 - Clicking or tapping a satellite shows its altitude, speed, position, orbit and launch number (the year and that year's count, such as 2022-053), plus its path over the ground for the last orbit (dashed) and the next one (solid).
 - Selecting a satellite also highlights its launch siblings, the other active satellites from the same launch, and dims the rest. The "Launch siblings" button in the details counts them and turns the highlight on and off.
-- Satellites released from the International Space Station (ISS) carry its launch ID, 1998-067, although they went up years later. They are not counted as its siblings. Their details say "Released from ISS" instead, and show the launch year and number as unknown.
+- Each space station is one dot, although the data lists its modules and docked craft as satellites of their own. The station's launch is that of its first module: 1998 for the International Space Station (ISS), 2021 for Tiangong. Its details list everything attached, each with its own launch year, and searching for any of them opens the station.
+- Satellites released from the ISS carry its launch ID, 1998-067, although they went up years later. They are not counted as its siblings. Their details say "Released from ISS" instead, and show the launch year and number as unknown.
 - Where satellites crowd together, a click picks the nearest in reach (8 px for a mouse, 20 px for a finger). Zoom in to tell them apart. With a mouse, a thin ring marks the satellite a click would pick.
 - Time runs at 1x, 10x or 60x. "Live" returns to now. The darker area of the map is night.
 - Latitude and longitude lines are labeled in degrees at the map's edges, and get closer together as you zoom in.
@@ -19,7 +20,7 @@ The first matching rule sets the class:
 
 | Class | Rule |
 | --- | --- |
-| Space stations | NORAD 25544 (ISS) and 48274 (Tiangong) |
+| Space stations | NORAD 25544 (ISS) and 48274 (Tiangong), the first module of each |
 | Starlink, OneWeb | Name |
 | Highly elliptical | Eccentricity of 0.25 or more |
 | Geosynchronous | Period of 1,400 to 1,480 minutes |
@@ -74,6 +75,7 @@ Positions are approximate. Do not use them for collision avoidance.
 
 - Positions come from the SGP4 orbit model. As a general rule, not measured here, it is off by about a kilometer when the orbit was measured and by a few more kilometers for each day since, mostly in low orbit.
 - The model does not know about maneuvers made after the orbit was measured. The details panel shows how old each satellite's data is.
+- A craft counts as attached to a space station if its data puts it within 50 km of the station at some moment between the times the two orbits were measured, in nearly the same orbit. Arrivals and departures therefore show once CelesTrak's data does. A craft passing that close could be listed by mistake for a few hours.
 - Running time far ahead of now makes positions less accurate.
 - Satellites the model cannot place are left off the map and counted under the legend.
 - "Active" is CelesTrak's judgment.

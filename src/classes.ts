@@ -1,4 +1,4 @@
-export type ClassId = 'station' | 'starlink' | 'oneweb' | 'heo' | 'geo' | 'leo' | 'other' | 'unlisted';
+export type ClassId = 'station' | 'starlink' | 'broadband' | 'heo' | 'geo' | 'leo' | 'medium' | 'unlisted';
 
 export interface SatClass {
   id: ClassId;
@@ -10,15 +10,15 @@ export interface SatClass {
 }
 
 /**
- * In draw order: Starlink first so it sits underneath everything else.
+ * In draw order: Starlink first so it sits underneath everything else, then the networks like it.
  * Every pair stays at least 9 OKLab dE apart (target 8) under simulated protan, deutan and
- * tritan vision on the ocean color.
+ * tritan vision on the ocean color, at the opacity given here. Tested in classes.test.ts.
  */
 export const CLASSES: readonly SatClass[] = [
   { id: 'starlink', label: 'Starlink', color: '#547694', size: 1.3, alpha: 0.8 },
-  { id: 'leo', label: 'Low orbit', color: '#8fd3f4', size: 1.8, alpha: 0.9 },
-  { id: 'oneweb', label: 'OneWeb', color: '#35cc5c', size: 1.9, alpha: 1 },
-  { id: 'other', label: 'Medium and other', color: '#f2e868', size: 2.8, alpha: 1 },
+  { id: 'broadband', label: 'Other broadband', color: '#35cc5c', size: 1.9, alpha: 1 },
+  { id: 'leo', label: 'Low orbit', color: '#8fd3f4', size: 1.8, alpha: 1 },
+  { id: 'medium', label: 'Medium orbit', color: '#f2e868', size: 2.8, alpha: 1 },
   { id: 'geo', label: 'Geosynchronous', color: '#d9560f', size: 2.8, alpha: 1 },
   { id: 'heo', label: 'Highly elliptical', color: '#dc80d6', size: 3.2, alpha: 1 },
   // Not on CelesTrak's list. Hobbyists only supply the orbit: the satellites are mostly classified government ones.
@@ -42,16 +42,18 @@ export interface ClassInput {
   name: string;
   eccentricity: number;
   periodMin: number;
-  apogeeKm: number;
 }
+
+/** Large internet networks other than Starlink, as CelesTrak names them. Hulianwang is China's Guowang. */
+const BROADBAND = /^(?:ONEWEB|KUIPER|HULIANWANG|QIANFAN)\b/i;
 
 /** For satellites from CelesTrak. The order of these tests matters: the first match wins. */
 export function classify(s: ClassInput): ClassId {
   if (STATIONS.has(s.noradId)) return 'station';
   if (/^STARLINK\b/i.test(s.name)) return 'starlink';
-  if (/^ONEWEB\b/i.test(s.name)) return 'oneweb';
+  if (BROADBAND.test(s.name)) return 'broadband';
   if (s.eccentricity >= 0.25) return 'heo';
-  if (s.periodMin >= 1400 && s.periodMin <= 1480) return 'geo';
-  if (s.apogeeKm < 2000) return 'leo';
-  return 'other';
+  if (s.periodMin >= 1400 && s.periodMin <= 1520) return 'geo';
+  if (s.periodMin <= 128) return 'leo';
+  return 'medium';
 }

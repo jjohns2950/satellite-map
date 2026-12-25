@@ -53,21 +53,24 @@ describe('CSV parsing', () => {
 });
 
 describe('class rules', () => {
-  const base = { noradId: 1, name: 'X', eccentricity: 0.001, periodMin: 95, apogeeKm: 550 };
+  const base = { noradId: 1, name: 'X', eccentricity: 0.001, periodMin: 95 };
 
   it.each([
     ['station', { noradId: 25544, name: 'ISS (ZARYA)' }],
     ['station', { noradId: 48274, name: 'CSS (TIANHE)' }],
     ['starlink', { name: 'STARLINK-1008' }],
-    ['oneweb', { name: 'ONEWEB-0012' }],
+    ['broadband', { name: 'ONEWEB-0012' }],
+    ['broadband', { name: 'KUIPER-00008' }],
+    ['broadband', { name: 'HULIANWANG DIGUI-01' }],
+    ['broadband', { name: 'QIANFAN-1' }],
     ['heo', { eccentricity: 0.25, periodMin: 718 }],
-    ['geo', { periodMin: 1400, apogeeKm: 35000 }],
-    ['geo', { periodMin: 1480, apogeeKm: 36500 }],
-    ['other', { periodMin: 1399.9, apogeeKm: 35000 }],
-    ['other', { periodMin: 1480.1, apogeeKm: 36500 }],
-    ['leo', { apogeeKm: 1999.9 }],
-    ['other', { apogeeKm: 2000 }],
-    ['other', { periodMin: 718, apogeeKm: 20200 }],
+    ['geo', { periodMin: 1400 }],
+    ['geo', { periodMin: 1520 }],
+    ['medium', { periodMin: 1399.9 }],
+    ['medium', { periodMin: 1520.1 }],
+    ['leo', { periodMin: 128 }],
+    ['medium', { periodMin: 128.1 }],
+    ['medium', { periodMin: 718 }],
   ] as const)('%s: %o', (expected, over) => {
     expect(classify({ ...base, ...over })).toBe(expected);
   });
@@ -76,18 +79,24 @@ describe('class rules', () => {
     // Highly elliptical beats geosynchronous; the Starlink name beats an elliptical orbit.
     expect(classify({ ...base, eccentricity: 0.3, periodMin: 1436 })).toBe('heo');
     expect(classify({ ...base, name: 'STARLINK-1', eccentricity: 0.5 })).toBe('starlink');
-    // An elliptical orbit that dips low is not "low orbit" once its high point is above 2,000 km.
-    expect(classify({ ...base, eccentricity: 0.2, apogeeKm: 3500 })).toBe('other');
+    // A slightly elliptical orbit is "low orbit" by its period, even if its high point is above 2,000 km.
+    expect(classify({ ...base, eccentricity: 0.15, periodMin: 114.6 })).toBe('leo');
   });
 
   it('does not match names that only contain the words', () => {
     expect(classify({ ...base, name: 'NOT STARLINK' })).toBe('leo');
+    expect(classify({ ...base, name: 'NOT KUIPER' })).toBe('leo');
   });
 
   it('puts real satellites in the right class', () => {
     expect(classOf(byId(25544))).toBe('station');
-    expect(classOf(seed.find((o) => o.OBJECT_NAME.startsWith('NAVSTAR 68'))!)).toBe('other');
+    expect(classOf(seed.find((o) => o.OBJECT_NAME.startsWith('NAVSTAR 68'))!)).toBe('medium');
     expect(classOf(seed.find((o) => o.OBJECT_NAME.startsWith('INTELSAT 14'))!)).toBe('geo');
+    // These are why "Medium orbit" needs no "and other": two low orbits with a high point above 2,000 km,
+    // and an object drifting a little above the geosynchronous ring.
+    expect(classOf(byId(38745))).toBe('leo');
+    expect(classOf(byId(23439))).toBe('leo');
+    expect(classOf(byId(47242))).toBe('geo');
     const iss = byId(25544);
     expect(periodMinutes(iss)).toBeCloseTo(92.9, 0);
     expect(apogeeKm(iss)).toBeGreaterThan(400);

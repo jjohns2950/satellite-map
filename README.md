@@ -27,11 +27,12 @@ The first matching rule sets the class:
 | --- | --- |
 | Unlisted | Not in CelesTrak's data |
 | Space stations | NORAD 25544 (ISS) and 48274 (Tiangong), the first module of each |
-| Starlink, OneWeb | Name |
+| Starlink | Name |
+| Other broadband | Name: OneWeb, Kuiper, Hulianwang (China's Guowang) or Qianfan |
 | Highly elliptical | Eccentricity of 0.25 or more |
-| Geosynchronous | Period of 1,400 to 1,480 minutes |
-| Low orbit | Highest point under 2,000 km |
-| Medium and other | Everything else |
+| Geosynchronous | Period of 1,400 to 1,520 minutes |
+| Low orbit | Period of 128 minutes or less, which is an average altitude up to about 2,000 km |
+| Medium orbit | Everything else, mostly navigation satellites |
 
 ## Map detail by zoom
 

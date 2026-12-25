@@ -61,7 +61,6 @@ export function classOf(o: Omm): ClassId {
     name: o.OBJECT_NAME,
     eccentricity: o.ECCENTRICITY,
     periodMin: periodMinutes(o),
-    apogeeKm: apogeeKm(o),
   });
 }
 

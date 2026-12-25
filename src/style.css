@@ -488,9 +488,10 @@ footer {
     top: 42px;
   }
 
+  /* Columns as wide as their labels need, so "Other broadband" stays on one line at 390 px. */
   #classes {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: auto auto;
   }
 
   #classes button {
@@ -554,5 +555,13 @@ footer {
   footer {
     padding: 0 8px 8px;
     font-size: 11px;
+  }
+}
+
+/* Room for two columns of class labels on the narrowest phones. One column would run under the bottom bar. */
+@media (max-width: 350px) {
+  #classes button {
+    column-gap: 4px;
+    padding-inline: 5px;
   }
 }

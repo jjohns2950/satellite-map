@@ -32,7 +32,8 @@ export function readIdentity(file: IdentityFile): Identities {
   const rows = new Map<number, number>();
   let id = 0;
   file.ids.forEach((step, row) => rows.set((id += step), row));
-  const { texts } = file;
+  // GCAT lists SpaceX's satellite division near Seattle as an organization of its own.
+  const texts = file.texts.map((text) => text?.replace('SpaceX (Seattle)', 'SpaceX') ?? null);
   return {
     updated: file.updated,
     /**

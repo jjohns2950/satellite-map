@@ -67,6 +67,16 @@ describe('names', () => {
   });
 });
 
+describe('SpaceX', () => {
+  const texts = [null, 'SpaceX (Seattle)', 'USA', 'National Reconnaissance Office and SpaceX (Seattle)'];
+
+  it('is named without its Seattle office, also as one of two owners', () => {
+    const { find } = readIdentity({ ...file, texts, owner: [1, 3, 0], maker: [1, 1, 0], country: [2, 2, 0], piece: [0, 0, 0] });
+    expect(find(5)).toMatchObject({ owner: 'SpaceX', maker: 'SpaceX', country: 'USA' });
+    expect(find(7)?.owner).toBe('National Reconnaissance Office and SpaceX');
+  });
+});
+
 describe('downloading identities', () => {
   it('waits until one is wanted, then downloads once for each set of orbits', async () => {
     const load = vi.fn(async () => file);

@@ -90,7 +90,7 @@ A match is also dropped if the two sources give different launches. "Uncertain" 
 | Owner, country, maker | `satcat`, `satcat100k`: Owner, State, Manufacturer, spelled out from `orgs` |
 | Launch date and number | `satcat`, `satcat100k`: LDate, Launch_Tag |
 
-Names are GCAT's, some of them in the original language. The browser downloads identities, about 270 KB compressed, the first time a satellite is selected.
+Names are GCAT's, some of them in the original language, except that "SpaceX (Seattle)", its satellite division, is shown as SpaceX. The browser downloads identities, about 270 KB compressed, the first time a satellite is selected.
 
 ## How refresh works
 

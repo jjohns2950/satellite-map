@@ -9,6 +9,7 @@ const { starlink, leo, station } = CLASS_INDEX;
 function recorder() {
   const drawn: { kind: 'fill' | 'stroke'; x: number; across: number; color: string; alpha: number; line: number }[] = [];
   let path: { x: number; across: number }[] = [];
+  const texts: string[] = [];
   const nothing = () => {};
   const add = (kind: 'fill' | 'stroke', color: string, shapes = path) => {
     for (const s of shapes) {
@@ -27,22 +28,23 @@ function recorder() {
     fillRect: (x: number, _y: number, w: number) => add('fill', ctx.fillStyle, [{ x: x + w / 2, across: w }]),
     measureText: () => ({ width: 20 }),
     ...{ setTransform: nothing, clearRect: nothing, moveTo: nothing, lineTo: nothing, setLineDash: nothing },
-    ...{ strokeText: nothing, fillText: nothing },
+    strokeText: nothing,
+    fillText: (text: string) => void texts.push(text),
   };
-  return { canvas: { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement, drawn };
+  return { canvas: { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement, drawn, texts };
 }
 
-/** Four satellites on the equator, 40 degrees apart, the first one selected. */
-function scene(classes: number[]) {
+/** Satellites on the equator, 40 degrees apart, the first one selected unless others are named. */
+function scene(classes: number[], ids = classes.map((_, i) => i + 1)) {
   const view = new View();
   view.resize(1000, 600, 0, 0);
   view.reset();
-  const { canvas, drawn } = recorder();
+  const { canvas, drawn, texts } = recorder();
   const layer = new SatLayer(canvas, view);
   const lons = classes.map((_, i) => i * 40 - 60);
   layer.setCatalog({
     names: classes.map((_, i) => `SAT ${i}`),
-    ids: Int32Array.from(classes, (_, i) => i + 1),
+    ids: Int32Array.from(ids),
     classes: Uint8Array.from(classes),
     launches: classes.map(() => null),
     parts: [],
@@ -51,7 +53,7 @@ function scene(classes: number[]) {
   const positions = Float32Array.from(lons.flatMap((d) => [7000 * Math.cos(rad(d)), 7000 * Math.sin(rad(d)), 0]));
   const frame = { time: 0, positions, counts: [], dropped: 0 };
   const selection = (i: number): Selection => ({
-    id: i + 1,
+    id: ids[i],
     name: `SAT ${i}`,
     classIndex: classes[i],
     position: [lons[i], 0],
@@ -59,12 +61,12 @@ function scene(classes: number[]) {
     ahead: [],
   });
   const draw = (...selected: number[]) => {
-    drawn.length = 0;
+    drawn.length = texts.length = 0;
     layer.draw({ a: frame, b: frame, f: 0 }, (selected.length > 0 ? selected : [0]).map(selection), 1);
     /** What was drawn at satellite i, in order. */
     return (i: number) => drawn.filter((d) => d.x === Math.round(view.project(lons[i], 0)[0]));
   };
-  return { layer, draw, drawn };
+  return { layer, draw, drawn, texts };
 }
 
 describe('drawing launch siblings', () => {
@@ -137,5 +139,33 @@ describe('drawing several selected satellites', () => {
     const { layer, draw } = scene([leo, starlink, leo, station]);
     layer.highlight = { selected: 0, siblings: [1] };
     expect(draw(2, 0)(2).at(-1)).toMatchObject({ kind: 'stroke', across: 16, alpha: 1 });
+  });
+});
+
+describe('space station labels', () => {
+  const ISS = 25544;
+  const TIANHE = 48274;
+  const stations = () => scene([leo, station, station], [1, ISS, TIANHE]);
+  const named = (texts: string[]) => texts.filter((t) => /ISS|CSS|SAT/.test(t)).sort();
+
+  it('show for both stations when something else is selected', () => {
+    const { draw, texts } = stations();
+    draw(0);
+    expect(named(texts)).toEqual(['CSS', 'ISS', 'SAT 0']);
+  });
+
+  it('stay the same, and are not doubled, when a station is selected', () => {
+    const { draw, texts } = stations();
+    draw(2);
+    expect(named(texts)).toEqual(['CSS', 'ISS']);
+    draw(1, 2);
+    expect(named(texts)).toEqual(['CSS', 'ISS']);
+  });
+
+  it('go away when the legend hides the stations', () => {
+    const { layer, draw, texts } = stations();
+    layer.hidden.add(station);
+    draw(0);
+    expect(named(texts)).toEqual(['SAT 0']);
   });
 });

@@ -1,4 +1,4 @@
-import { CLASSES, CLASS_INDEX, ISS_ID } from './classes.ts';
+import { CLASSES, CLASS_INDEX, STATIONS } from './classes.ts';
 import type { Frame } from './feed.ts';
 import { drawGridLabels, type Box } from './graticule.ts';
 import type { LonLat } from './orbit.ts';
@@ -72,7 +72,8 @@ export class SatLayer {
   private catalog: Catalog | null = null;
   /** Satellite indexes grouped by class, in draw order. */
   private groups: Int32Array[] = [];
-  private issIndex = -1;
+  /** The space stations, which always have a label. */
+  private stations: { id: number; index: number; label: string }[] = [];
   /** Screen positions from the last frame, for hit testing. NaN where a satellite is not drawn. */
   private sx = new Float32Array(0);
   private sy = new Float32Array(0);
@@ -94,7 +95,7 @@ export class SatLayer {
       for (let i = 0; i < catalog.classes.length; i++) if (catalog.classes[i] === c) members.push(i);
       return Int32Array.from(members);
     });
-    this.issIndex = catalog.ids.indexOf(ISS_ID);
+    this.stations = [...STATIONS].map(([id, label]) => ({ id, index: catalog.ids.indexOf(id), label }));
     this.sx = new Float32Array(catalog.ids.length).fill(NaN);
     this.sy = new Float32Array(catalog.ids.length).fill(NaN);
   }
@@ -170,8 +171,8 @@ export class SatLayer {
     this.labels = drawGridLabels(ctx, view, this.panels); // above the dots, which would otherwise cover the text
 
     const isSelected = (id: number) => selected.some((s) => s.id === id);
-    if (this.issIndex >= 0 && !isSelected(ISS_ID) && Number.isFinite(sx[this.issIndex])) {
-      this.label('ISS', sx[this.issIndex], sy[this.issIndex], 6);
+    for (const { id, index, label } of this.stations) {
+      if (index >= 0 && !isSelected(id) && Number.isFinite(sx[index])) this.label(label, sx[index], sy[index], 6);
     }
     if (this.target >= 0 && !isSelected(this.catalog.ids[this.target]) && Number.isFinite(sx[this.target])) {
       ctx.strokeStyle = TEXT;
@@ -192,7 +193,7 @@ export class SatLayer {
       ctx.beginPath();
       ctx.arc(px, py, 8, 0, TWO_PI);
       ctx.stroke();
-      this.label(selection.id === ISS_ID ? 'ISS' : selection.name, px, py, 12);
+      this.label(STATIONS.get(selection.id) ?? selection.name, px, py, 12);
     }
   }
 

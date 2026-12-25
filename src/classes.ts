@@ -26,9 +26,14 @@ export const CLASSES: readonly SatClass[] = [
 
 export const CLASS_INDEX = Object.fromEntries(CLASSES.map((c, i) => [c.id, i])) as Record<ClassId, number>;
 
-export const ISS_ID = 25544;
-/** The first module of each space station, which stands for all of it: Zarya and Tianhe. */
-export const STATION_IDS: ReadonlySet<number> = new Set([ISS_ID, 48274]);
+/**
+ * The NORAD ID of the first module of each space station, Zarya and Tianhe, which stands for all of it,
+ * and the station's name on the map.
+ */
+export const STATIONS: ReadonlyMap<number, string> = new Map([
+  [25544, 'ISS'],
+  [48274, 'CSS'],
+]);
 
 export interface ClassInput {
   noradId: number;
@@ -40,7 +45,7 @@ export interface ClassInput {
 
 /** The order of these tests matters: the first match wins. */
 export function classify(s: ClassInput): ClassId {
-  if (STATION_IDS.has(s.noradId)) return 'station';
+  if (STATIONS.has(s.noradId)) return 'station';
   if (/^STARLINK\b/i.test(s.name)) return 'starlink';
   if (/^ONEWEB\b/i.test(s.name)) return 'oneweb';
   if (s.eccentricity >= 0.25) return 'heo';

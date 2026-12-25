@@ -1,5 +1,5 @@
 import type { SatRec } from 'satellite.js';
-import { STATION_IDS } from './classes.ts';
+import { STATIONS } from './classes.ts';
 import { epochMs, isReleasedFromIss, launchYear, type Omm } from './omm.ts';
 import { distanceKm } from './orbit.ts';
 import type { Part } from './protocol.ts';
@@ -29,10 +29,10 @@ export function groupStations(
   const found: { part: Part; launched: string }[] = [];
   for (const [s, station] of omms.entries()) {
     const stationRec = satrecs[s];
-    if (!STATION_IDS.has(station.NORAD_CAT_ID) || !stationRec) continue;
+    if (!STATIONS.has(station.NORAD_CAT_ID) || !stationRec) continue;
     for (const [i, omm] of omms.entries()) {
       const rec = satrecs[i];
-      if (!rec || STATION_IDS.has(omm.NORAD_CAT_ID) || isReleasedFromIss(omm)) continue;
+      if (!rec || STATIONS.has(omm.NORAD_CAT_ID) || isReleasedFromIss(omm)) continue;
       if (!(Math.abs(omm.MEAN_MOTION - station.MEAN_MOTION) <= SAME_ORBIT)) continue;
       if (!touches(stationRec, rec, epochMs(station), epochMs(omm))) continue;
       attached.add(i);

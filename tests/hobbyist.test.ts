@@ -86,7 +86,7 @@ describe('what the details say about an orbit', () => {
   const OLD = 'This orbit is old, so any position is a rough guess.';
 
   it('names the source of an unlisted one, and only of that', () => {
-    expect(orbitSource(object())).toBe('SeeSat-L observers, via Mike McCants');
+    expect(orbitSource(object())).toBe('SeeSat-L observers');
     expect(orbitSource(byId(25544))).toBeNull();
   });
 

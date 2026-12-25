@@ -30,7 +30,7 @@ export function launchText(o: Omm, siblings: number): string {
 }
 
 /** Who measured the orbit, if it was not CelesTrak's source. */
-export const orbitSource = (o: Omm) => (isHobbyist(o) ? 'SeeSat-L observers, via Mike McCants' : null);
+export const orbitSource = (o: Omm) => (isHobbyist(o) ? 'SeeSat-L observers' : null);
 
 /** What the details warn about in an unlisted satellite's orbit. Empty if there is nothing to say. */
 export const orbitWarning = (o: Omm, now: number) =>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildHobbyist } from '../scripts/hobbyist.mjs';
 import { CLASSES } from '../src/classes.ts';
-import { ageText, orbitNotes } from '../src/format.ts';
+import { ageText, orbitSource, orbitWarning } from '../src/format.ts';
 import { readHobbyists, withoutListed } from '../src/hobbyist.ts';
 import { classOf, hasTemporaryNumber, isHobbyist, isOldOrbit, launchId, observedMs, titleOf, type Omm } from '../src/omm.ts';
 import { byId, seed } from './helpers.ts';
@@ -83,31 +83,22 @@ describe('hobbyist orbits', () => {
 });
 
 describe('what the details say about an orbit', () => {
-  const SOURCE = 'Orbit from hobbyist observers, collected by Mike McCants. CelesTrak does not list this object.';
+  const OLD = 'This orbit is old, so any position is a rough guess.';
 
-  it('nothing for one from CelesTrak', () => {
-    expect(orbitNotes(byId(25544), now)).toEqual([]);
+  it('names the source of an unlisted one, and only of that', () => {
+    expect(orbitSource(object())).toBe('SeeSat-L observers, via Mike McCants');
+    expect(orbitSource(byId(25544))).toBeNull();
   });
 
-  it('where a hobbyist orbit comes from', () => {
-    expect(orbitNotes(object({ epoch: daysAgo(10) }), now)).toEqual([SOURCE]);
+  it('warns about an old one, with or without a catalog number', () => {
+    expect(orbitWarning(object({ epoch: daysAgo(100) }), now)).toBe(OLD);
+    expect(orbitWarning(object({ id: '99051', epoch: daysAgo(100) }), now)).toBe(OLD);
   });
 
-  it('that an old one is unreliable', () => {
-    expect(orbitNotes(object({ epoch: daysAgo(100) }), now)).toEqual([
-      SOURCE,
-      'This orbit is old, so any position is a rough guess.',
-    ]);
-  });
-
-  it.each([
-    ['StarSh', 'Observers call it "Starshield" but have not matched it to a catalog number.'],
-    ['Unknown', 'Observers have not matched it to a catalog number.'],
-    ['Unk 230614', 'Observers have not matched it to a catalog number.'],
-  ])('what observers call one with a temporary number, and that it may be on the map twice: %s', (name, start) => {
-    expect(orbitNotes(object({ id: '99051', name, epoch: daysAgo(10) }), now)[1]).toBe(
-      `${start} It may be the same satellite as another one shown here.`,
-    );
+  it('says nothing more about a recent one', () => {
+    expect(orbitWarning(object({ epoch: daysAgo(10) }), now)).toBe('');
+    expect(orbitWarning(object({ id: '99051', epoch: daysAgo(10) }), now)).toBe('');
+    expect(orbitWarning(byId(25544), now)).toBe('');
   });
 
   it('ages in years from two years on', () => {

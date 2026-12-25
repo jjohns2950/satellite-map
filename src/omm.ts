@@ -55,7 +55,7 @@ export function apogeeKm(o: Omm): number {
 }
 
 export function classOf(o: Omm, now = Date.now()): ClassId {
-  if (isHobbyist(o)) return isOldOrbit(o, now) ? 'hobbyistOld' : 'hobbyist';
+  if (isHobbyist(o)) return isOldOrbit(o, now) ? 'unlistedOld' : 'unlisted';
   return classify({
     noradId: o.NORAD_CAT_ID,
     name: o.OBJECT_NAME,

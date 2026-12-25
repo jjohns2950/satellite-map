@@ -2,7 +2,7 @@
 
 This site shows the live position of every active satellite, about 17,000 of them, on a 2D map: https://jjohns2950.github.io/satellite-map/
 
-It also shows 467 objects that CelesTrak's list of them leaves out, mostly classified satellites, from orbits measured by hobbyists.
+It also shows 467 unlisted objects, mostly classified government satellites whose orbits the US leaves out of its public data. Volunteers who observe them from the ground supply the orbits.
 
 ## What it shows
 
@@ -10,7 +10,7 @@ It also shows 467 objects that CelesTrak's list of them leaves out, mostly class
 - The legend filters by class and counts the satellites in each. Search takes a name or a NORAD catalog number.
 - Clicking or tapping a satellite shows its altitude, speed, position, orbit and launch number (the year and that year's count, such as 2022-053), plus its path over the ground for the last orbit (dashed) and the next one (solid).
 - The details start with what the satellite is: its purpose, owner, country, maker and launch date, from the GCAT catalog, with the date of GCAT's last update. Where GCAT has no confirmed match, they say "unknown". See [Identities](#identities).
-- Purple marks an object known only from hobbyist observers: a dot, or a ring if its orbit is old. Its details say where the orbit comes from and when the object was last observed. See [Hobbyist orbits](#hobbyist-orbits).
+- Purple marks an unlisted object, tracked by hobbyists: a dot, or a ring if its orbit is old. Its details say where the orbit comes from and when the object was last observed. See [Unlisted objects](#unlisted-objects).
 - Shift-clicking adds a satellite to the ones already selected, so several orbits show at once, and shift-clicking it again takes it out. The details and launch siblings are those of the one added last. Holding `Shift` while choosing a search result adds it too. A plain click goes back to one. There is no touch equivalent.
 - Selecting a satellite also highlights its launch siblings, the other active satellites from the same launch, and dims the rest. The "Launch siblings" button in the details counts them and turns the highlight on and off.
 - The International Space Station (ISS) and the Chinese one, Tiangong (CSS), are always labeled. Each is one dot, although the data lists its modules and docked craft as satellites of their own. A station's launch is that of its first module: 1998 for the ISS, 2021 for Tiangong. Its details list everything attached, each with its own launch year, and searching for any of them opens the station. Its identity is that of the first module, and says so.
@@ -25,8 +25,8 @@ The first matching rule sets the class:
 
 | Class | Rule |
 | --- | --- |
-| Hobbyist, old orbits | From hobbyist observers, last observed more than 60 days ago in low orbit, or two years ago in a higher one |
-| Hobbyist orbits | Everything else from hobbyist observers |
+| Unlisted, old orbit (tracked by hobbyists) | Not in CelesTrak's data, last observed more than 60 days ago in low orbit, or two years ago in a higher one |
+| Unlisted (tracked by hobbyists) | Everything else that is not in CelesTrak's data |
 | Space stations | NORAD 25544 (ISS) and 48274 (Tiangong), the first module of each |
 | Starlink, OneWeb | Name |
 | Highly elliptical | Eccentricity of 0.25 or more |
@@ -61,14 +61,18 @@ The map comes from [Natural Earth](https://www.naturalearthdata.com/), which is 
 
 CelesTrak updates every two hours, allows one download per update and blocks addresses that repeat requests. The browser therefore never contacts CelesTrak; it reads a copy published with the site.
 
-## Hobbyist orbits
+## Unlisted objects
+
+These are mostly classified government satellites, such as US spy satellites, which the US leaves out of its public data. A few are related hardware, such as rocket stages, and some have not been identified.
+
+"Hobbyist" refers only to the source of the orbit and of the "last observed" date. Volunteers on the SeeSat-L list observe these objects from the ground, and Mike McCants publishes the resulting orbits. Hobbyists did not build these satellites and do not own or run them. Amateur-radio satellites and student CubeSats are something else, and are normally in CelesTrak's data. Owner, country and purpose come from GCAT, as for any other satellite.
 
 All 467 objects in the files are included (25 December 2026). Where CelesTrak has an object too, only CelesTrak's orbit is used, which so far is never.
 
 - **Age.** One file, `classfd`, gives each orbit as last observed. The other, `inttles`, carries 65 of them forward to today. The map uses the second for the position and the first for the "last observed" date, because the second is dated today even for an object last seen seven years ago.
 - **Old orbits.** The limits of 60 days and two years are a judgment, not a measured error. The legend can hide the old ones.
 - **No position.** The orbit model cannot place six objects, whose orbits are too old. Search still finds them.
-- **Temporary numbers.** 162 objects have a number from 90000 to 99999, which observers give to what they cannot match to the catalog. Most are Starshield satellites. Some may be the same satellite as another one on the map. Their identity and launch are unknown.
+- **Temporary numbers.** 162 objects have a number from 90000 to 99999, which observers give to what they cannot match to the catalog. Their identity and launch are unknown, and the name shown is only what observers call them, for most "Starshield". Some may be the same satellite as another one on the map.
 - **Came down.** GCAT has five of them as no longer in orbit. Their details give the date.
 
 ## Identities
@@ -99,14 +103,14 @@ One workflow, [`deploy.yml`](.github/workflows/deploy.yml), does everything:
 
 Every run, whatever started it, also updates the other two sources:
 
-- Hobbyist orbits: it asks whether either file has changed, and downloads them (26 KB) if so.
+- Orbits of unlisted objects: it asks whether either file has changed, and downloads them (26 KB) if so.
 - Identities: it uses the live site's copy while that is less than a day old. After that it asks GCAT whether anything has changed, and downloads its tables (26 MB) only if so.
 
 What can go wrong:
 
 - If CelesTrak says its data has not changed, the run ends cleanly and the site stays as it was.
 - If the CelesTrak download fails in any other way, the site keeps its last good orbits, the run fails and GitHub notifies the owner. The script never retries.
-- If GCAT or the hobbyist site fails, the site keeps its last good copy and the run only shows a warning. Once that copy is more than two weeks old, the run fails and GitHub notifies the owner.
+- If GCAT or Mike McCants' site fails, the site keeps its last good copy and the run only shows a warning. Once that copy is more than two weeks old, the run fails and GitHub notifies the owner.
 - No failure holds back new data from another source.
 - An open page checks for new data every 30 minutes and swaps it in without reloading. It shows a warning when the data is more than 24 hours old.
 
@@ -129,7 +133,7 @@ Positions are approximate. Do not use them for collision avoidance.
 
 ## Development
 
-Node 22.18 or later is required. Local builds use the snapshots in `seed/`, so they never contact CelesTrak or GCAT. There is no snapshot of the hobbyist orbits, so local builds show none. To add them, run this first:
+Node 22.18 or later is required. Local builds use the snapshots in `seed/`, so they never contact CelesTrak or GCAT. There is no snapshot of the unlisted objects, so local builds show none. To add them, run this first:
 
 ```bash
 SITE_URL=https://jjohns2950.github.io/satellite-map node scripts/update-hobbyist.mjs

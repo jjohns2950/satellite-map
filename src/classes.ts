@@ -1,4 +1,4 @@
-export type ClassId = 'station' | 'starlink' | 'oneweb' | 'heo' | 'geo' | 'leo' | 'other' | 'hobbyist' | 'hobbyistOld';
+export type ClassId = 'station' | 'starlink' | 'oneweb' | 'heo' | 'geo' | 'leo' | 'other' | 'unlisted' | 'unlistedOld';
 
 export interface SatClass {
   id: ClassId;
@@ -23,9 +23,17 @@ export const CLASSES: readonly SatClass[] = [
   { id: 'other', label: 'Medium and other', color: '#f2e868', size: 2.8, alpha: 1 },
   { id: 'geo', label: 'Geosynchronous', color: '#d9560f', size: 2.8, alpha: 1 },
   { id: 'heo', label: 'Highly elliptical', color: '#dc80d6', size: 3.2, alpha: 1 },
+  // Not on CelesTrak's list. Hobbyists only supply the orbit: the satellites are mostly classified government ones.
   // The same color twice: the ring tells them apart, on the map and in the legend.
-  { id: 'hobbyistOld', label: 'Hobbyist, old orbits', color: '#a83cf5', size: 4.2, alpha: 1, hollow: true },
-  { id: 'hobbyist', label: 'Hobbyist orbits', color: '#a83cf5', size: 3.6, alpha: 1 },
+  {
+    id: 'unlistedOld',
+    label: 'Unlisted, old orbit (tracked by hobbyists)',
+    color: '#a83cf5',
+    size: 4.2,
+    alpha: 1,
+    hollow: true,
+  },
+  { id: 'unlisted', label: 'Unlisted (tracked by hobbyists)', color: '#a83cf5', size: 3.6, alpha: 1 },
   { id: 'station', label: 'Space stations', color: '#ffffff', size: 5, alpha: 1 },
 ];
 

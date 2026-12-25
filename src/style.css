@@ -498,6 +498,11 @@ footer {
     grid-template-columns: 1fr 1fr;
   }
 
+  /* Their names are too long for half the width. */
+  #classes [data-class^='unlisted'] {
+    grid-column: 1 / -1;
+  }
+
   #classes button {
     padding: 8px 10px;
   }

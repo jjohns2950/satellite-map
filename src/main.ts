@@ -163,12 +163,13 @@ const countEls = CLASSES.map((cls, index) => {
     button.setAttribute('aria-pressed', String(show));
     dirty = true;
   };
-  return { button, count };
+  return { id: cls.id, button, count };
 });
 // Listed from most to least notable, the reverse of the draw order.
 $('classes').append(
-  ...[...countEls].reverse().map(({ button }) => {
+  ...[...countEls].reverse().map(({ id, button }) => {
     const li = document.createElement('li');
+    li.dataset.class = id;
     li.append(button);
     return li;
   }),

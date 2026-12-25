@@ -23,18 +23,18 @@ const daysAgo = (n: number) => {
 
 describe('hobbyist orbits', () => {
   it('have a class of their own, whatever the orbit or name', () => {
-    expect(classOf(object({ epoch: daysAgo(10) }), now)).toBe('hobbyist');
-    expect(classOf(object({ epoch: daysAgo(10), motion: HIGH }), now)).toBe('hobbyist');
-    expect(classOf(object({ epoch: daysAgo(10), eccentricity: '7000000', motion: '2.00000000' }), now)).toBe('hobbyist');
+    expect(classOf(object({ epoch: daysAgo(10) }), now)).toBe('unlisted');
+    expect(classOf(object({ epoch: daysAgo(10), motion: HIGH }), now)).toBe('unlisted');
+    expect(classOf(object({ epoch: daysAgo(10), eccentricity: '7000000', motion: '2.00000000' }), now)).toBe('unlisted');
     expect(isHobbyist(byId(25544))).toBe(false);
   });
 
   it.each([
-    ['low', LOW, 60],
-    ['high', HIGH, 730],
-  ])('in %s orbit are old when last observed more than %3$d days ago', (_name, motion, limit) => {
-    expect(classOf(object({ epoch: daysAgo(limit), motion }), now)).toBe('hobbyist');
-    expect(classOf(object({ epoch: daysAgo(limit + 1), motion }), now)).toBe('hobbyistOld');
+    ['low', 60, LOW],
+    ['high', 730, HIGH],
+  ])('in %s orbit are old when last observed more than %d days ago', (_name, limit, motion) => {
+    expect(classOf(object({ epoch: daysAgo(limit), motion }), now)).toBe('unlisted');
+    expect(classOf(object({ epoch: daysAgo(limit + 1), motion }), now)).toBe('unlistedOld');
   });
 
   it('are old by the last observation, not by the date of the daily file', () => {
@@ -45,12 +45,12 @@ describe('hobbyist orbits', () => {
     );
     const [o] = readHobbyists(file);
     expect(observedMs(o)).toBe(now - 900 * day);
-    expect(classOf(o, now)).toBe('hobbyistOld');
+    expect(classOf(o, now)).toBe('unlistedOld');
   });
 
   it('are old if nobody says when they were observed', () => {
     const file = buildHobbyist('', fakeTle({ id: '03889', epoch: daysAgo(0) }), { fetchedAt: '', etags: {} });
-    expect(classOf(readHobbyists(file)[0], now)).toBe('hobbyistOld');
+    expect(classOf(readHobbyists(file)[0], now)).toBe('unlistedOld');
   });
 
   it('know a temporary number from a catalog number', () => {
@@ -72,8 +72,15 @@ describe('hobbyist orbits', () => {
 });
 
 describe('the two classes', () => {
+  it('are named for not being listed, with hobbyists only as who tracks them', () => {
+    expect([CLASSES[CLASS_INDEX.unlisted].label, CLASSES[CLASS_INDEX.unlistedOld].label]).toEqual([
+      'Unlisted (tracked by hobbyists)',
+      'Unlisted, old orbit (tracked by hobbyists)',
+    ]);
+  });
+
   it('share a color, and old orbits are hollow', () => {
-    const [current, old] = [CLASSES[CLASS_INDEX.hobbyist], CLASSES[CLASS_INDEX.hobbyistOld]];
+    const [current, old] = [CLASSES[CLASS_INDEX.unlisted], CLASSES[CLASS_INDEX.unlistedOld]];
     expect(old.color).toBe(current.color);
     expect([current.hollow, old.hollow]).toEqual([undefined, true]);
   });

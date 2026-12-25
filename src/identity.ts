@@ -27,13 +27,29 @@ export interface Identities {
   find(id: number, designator?: string): Identity | null;
 }
 
+/**
+ * GCAT lists some offices of a company as organizations of their own, such as "SpaceX (Seattle)" and "Airbus
+ * Defense and Space (F) Toulouse". These are the ones on the map. A place inside a name, as in "Yunyao
+ * Aerospace Tech Co. (Tianjin) Ltd.", belongs to it.
+ */
+const PLACES = [
+  ...['Boulder', 'Denver', 'Florida', 'Louisville', 'Princeton', 'Seattle', 'Sunnyvale', 'US'],
+  ...['Castilla-La Mancha', 'D', 'F', 'I', 'Isle of Man', 'Luxembourg', 'The Hague', 'UK'],
+  ...['Dubai', 'Kuwait', 'Montreal', 'Shenzhen', 'Tel-Aviv'],
+];
+const PLACE = new RegExp(
+  `(?: \\((?:${PLACES.join('|')})\\)(?:,? (?:Bremen|Friedrichsafen|Toulouse))?|, US headquarters)(?=$|,| and | \\(uncertain\\))`,
+  'g',
+);
+/** Two offices of one company, joined by "and", become one name. */
+const withoutPlace = (name: string | null) => name && name.replace(PLACE, '').replace(/^(.+) and \1$/, '$1');
+
 /** Opens an identity file. Throws if it is not one. */
 export function readIdentity(file: IdentityFile): Identities {
   const rows = new Map<number, number>();
   let id = 0;
   file.ids.forEach((step, row) => rows.set((id += step), row));
-  // GCAT lists SpaceX's satellite division near Seattle as an organization of its own.
-  const texts = file.texts.map((text) => text?.replace('SpaceX (Seattle)', 'SpaceX') ?? null);
+  const { texts } = file;
   return {
     updated: file.updated,
     /**
@@ -48,9 +64,9 @@ export function readIdentity(file: IdentityFile): Identities {
       if (theirs && ours && theirs !== ours) return null;
       return {
         name: file.name[row],
-        owner: texts[file.owner[row]],
+        owner: withoutPlace(texts[file.owner[row]]),
         country: texts[file.country[row]],
-        maker: texts[file.maker[row]],
+        maker: withoutPlace(texts[file.maker[row]]),
         purpose: texts[file.purpose[row]],
         launched: texts[file.launched[row]],
         launch: texts[file.launch[row]],

@@ -67,13 +67,30 @@ describe('names', () => {
   });
 });
 
-describe('SpaceX', () => {
-  const texts = [null, 'SpaceX (Seattle)', 'USA', 'National Reconnaissance Office and SpaceX (Seattle)'];
+describe('owners and makers', () => {
+  it.each([
+    ['SpaceX (Seattle)', 'SpaceX'],
+    ['One Web (Florida)', 'One Web'],
+    ['Airbus Defense and Space (F) Toulouse', 'Airbus Defense and Space'],
+    ['EADS Astrium Satellites (D), Friedrichsafen', 'EADS Astrium Satellites'],
+    ['Lockheed Martin Space Systems (Denver), Astronautics Operations', 'Lockheed Martin Space Systems, Astronautics Operations'],
+    ['MDA (Montreal) (uncertain)', 'MDA (uncertain)'],
+    ['Airbus Defense and Space (UK) and SES S.A. (Princeton)', 'Airbus Defense and Space and SES S.A.'],
+    ['Intelsat S.A., US headquarters and DirecTV', 'Intelsat S.A. and DirecTV'],
+    // Two offices of one company are one name.
+    ['Airbus Defense and Space (F) Toulouse and Airbus Defense and Space (UK)', 'Airbus Defense and Space'],
+  ])('%s is shown without the place', (gcat, shown) => {
+    const { find } = readIdentity({ ...file, texts: [null, gcat, 'Japan', gcat, null, null, null, null] });
+    expect(find(5)).toMatchObject({ owner: shown, maker: shown });
+  });
 
-  it('is named without its Seattle office, also as one of two owners', () => {
-    const { find } = readIdentity({ ...file, texts, owner: [1, 3, 0], maker: [1, 1, 0], country: [2, 2, 0], piece: [0, 0, 0] });
-    expect(find(5)).toMatchObject({ owner: 'SpaceX', maker: 'SpaceX', country: 'USA' });
-    expect(find(7)?.owner).toBe('National Reconnaissance Office and SpaceX');
+  it.each([
+    'Yunyao Aerospace Tech Co. (Tianjin) Ltd.', // the place is part of the name
+    'China University of Geosciences (Wuhan)', // there is another in Beijing
+    'One Web (Network Access Associates Ltd.)',
+    'Direction de la defence (D7)',
+  ])('%s stays as it is', (name) => {
+    expect(readIdentity({ ...file, texts: [null, name, 'Japan', name, null, null, null, null] }).find(5)?.owner).toBe(name);
   });
 });
 

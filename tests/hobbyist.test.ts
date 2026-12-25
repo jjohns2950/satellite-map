@@ -78,10 +78,10 @@ describe('hobbyist orbits', () => {
 });
 
 describe('the two classes', () => {
-  it('are named for not being listed, with hobbyists only as who tracks them', () => {
+  it('are named for not being listed, without mention of hobbyists', () => {
     expect([CLASSES[CLASS_INDEX.unlisted].label, CLASSES[CLASS_INDEX.unlistedOld].label]).toEqual([
-      'Unlisted (tracked by hobbyists)',
-      'Unlisted, old orbit (tracked by hobbyists)',
+      'Unlisted',
+      'Unlisted, old orbit',
     ]);
   });
 

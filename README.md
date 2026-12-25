@@ -25,8 +25,8 @@ The first matching rule sets the class:
 
 | Class | Rule |
 | --- | --- |
-| Unlisted, old orbit (tracked by hobbyists) | Not in CelesTrak's data, last observed more than 60 days ago in low orbit, or two years ago in a higher one |
-| Unlisted (tracked by hobbyists) | Everything else that is not in CelesTrak's data |
+| Unlisted, old orbit | Not in CelesTrak's data, last observed more than 60 days ago in low orbit, or two years ago in a higher one |
+| Unlisted | Everything else that is not in CelesTrak's data |
 | Space stations | NORAD 25544 (ISS) and 48274 (Tiangong), the first module of each |
 | Starlink, OneWeb | Name |
 | Highly elliptical | Eccentricity of 0.25 or more |

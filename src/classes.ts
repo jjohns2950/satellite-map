@@ -25,15 +25,8 @@ export const CLASSES: readonly SatClass[] = [
   { id: 'heo', label: 'Highly elliptical', color: '#dc80d6', size: 3.2, alpha: 1 },
   // Not on CelesTrak's list. Hobbyists only supply the orbit: the satellites are mostly classified government ones.
   // The same color twice: the ring tells them apart, on the map and in the legend.
-  {
-    id: 'unlistedOld',
-    label: 'Unlisted, old orbit (tracked by hobbyists)',
-    color: '#a83cf5',
-    size: 4.2,
-    alpha: 1,
-    hollow: true,
-  },
-  { id: 'unlisted', label: 'Unlisted (tracked by hobbyists)', color: '#a83cf5', size: 3.6, alpha: 1 },
+  { id: 'unlistedOld', label: 'Unlisted, old orbit', color: '#a83cf5', size: 4.2, alpha: 1, hollow: true },
+  { id: 'unlisted', label: 'Unlisted', color: '#a83cf5', size: 3.6, alpha: 1 },
   { id: 'station', label: 'Space stations', color: '#ffffff', size: 5, alpha: 1 },
 ];
 

@@ -116,6 +116,17 @@ describe('drawing launch siblings', () => {
   });
 });
 
+describe('dimming without siblings', () => {
+  it('dims every dot but the selected one, which keeps its full color', () => {
+    const { layer, draw } = scene([leo, starlink, leo]);
+    layer.dimsOthers = true;
+    const at = draw();
+    expect(at(1)).toMatchObject([{ kind: 'fill', alpha: CLASSES[starlink].alpha * 0.25 }]);
+    expect(at(2)).toMatchObject([{ kind: 'fill', alpha: CLASSES[leo].alpha * 0.25 }]);
+    expect(at(0).some((d) => d.kind === 'fill' && d.alpha === 1 && d.across === 6)).toBe(true);
+  });
+});
+
 describe('drawing several selected satellites', () => {
   const rings = (shapes: { kind: string; across: number }[]) => shapes.filter((d) => d.kind === 'stroke' && d.across === 16);
 

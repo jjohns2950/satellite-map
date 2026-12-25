@@ -1,8 +1,9 @@
 import { geoEquirectangularRaw, geoNaturalEarth1Raw } from 'd3-geo';
 import { eciToGeodetic } from 'satellite.js';
 import { describe, expect, it } from 'vitest';
-import type { LonLat } from '../src/orbit.ts';
+import { groundTrack, toSatrec, type LonLat } from '../src/orbit.ts';
 import { geodeticLat, phiFromY, splitAtEdge, View, xf, yf } from '../src/projection.ts';
+import { byId, seedTime } from './helpers.ts';
 
 describe('splitting tracks at the date line', () => {
   it('leaves a track that does not cross alone', () => {
@@ -171,11 +172,195 @@ describe('view', () => {
       expect(y).toBeLessThanOrEqual(664 - 164 - 301 - 8);
     });
 
+    it('lets the whole map fit in what the panel leaves, and only while it is open', () => {
+      const v = phone();
+      v.setCover(844 - 128 - 164 - 150);
+      v.zoomBy(0.01);
+      expect(v.zoom).toBeLessThan(1);
+      for (const lat of [-90, 90]) expect(v.isClear(...v.project(0, lat))).toBe(true);
+      v.setCover(0);
+      expect(v.zoom).toBe(1);
+    });
+
     it('always leaves some map showing on a short screen', () => {
       const v = new View();
       v.resize(700, 420, 128, 150);
       v.setCover(400);
       expect(v.isClear(350, 128 + 50)).toBe(true);
+    });
+  });
+
+  describe('showing a whole orbit', () => {
+    /** The last orbit and the next one, as the map draws them. */
+    const orbit = (id: number, minutes: number) => {
+      const rec = toSatrec(byId(id));
+      const track = [-1, 1].flatMap((way) => groundTrack(rec, seedTime, seedTime + way * minutes * 60_000, 360));
+      return { track, at: track[0] };
+    };
+    const iss = orbit(25544, 93);
+    const geosynchronous = orbit(41866, 1436); // GOES 16
+
+    const upright = () => {
+      const v = new View();
+      v.resize(390, 844, 64, 80);
+      v.reset();
+      v.setCover(130);
+      return v;
+    };
+    const sideways = (width = 844, height = 390) => {
+      const v = new View();
+      v.resize(width, height, 0, 50);
+      v.reset();
+      v.setCover(0, 290);
+      return v;
+    };
+
+    it('does not fit on a phone at the opening zoom', () => {
+      expect(upright().shows(iss.track)).toBe(false);
+    });
+
+    it.each([
+      ['upright', upright],
+      ['sideways', sideways],
+      ['small and sideways', () => sideways(568, 320)],
+    ])('fits it in the clear part of a phone held %s', (_, make) => {
+      const v = make();
+      v.fit(iss.track, iss.at);
+      expect(v.shows(iss.track)).toBe(true);
+      expect(v.project(...iss.at)[0]).toBeCloseTo(v.cx, 6);
+    });
+
+    it('fits it from any zoom and with either projection', () => {
+      const v = upright();
+      v.setProjection('equirectangular');
+      v.zoomBy(10);
+      v.fit(iss.track, iss.at);
+      expect(v.shows(iss.track)).toBe(true);
+    });
+
+    it('never zooms in, so a small orbit only moves to the middle', () => {
+      const v = upright();
+      const { zoom } = v;
+      v.fit(geosynchronous.track, geosynchronous.at);
+      expect(v.zoom).toBe(zoom);
+      expect(v.shows(geosynchronous.track)).toBe(true);
+    });
+
+    it('ignores times at which the orbit model fails', () => {
+      const v = upright();
+      v.fit([[NaN, NaN], ...iss.track], iss.at);
+      expect(Number.isFinite(v.scale) && Number.isFinite(v.cy)).toBe(true);
+      expect(v.shows([[NaN, NaN], ...iss.track])).toBe(true);
+    });
+
+    const place = (v: View) => [v.zoom, v.centerLon, v.cy];
+    const close = (v: View) => {
+      v.setCover(0);
+      v.unfit();
+    };
+
+    it('puts the map back when the details close, even after a second satellite', () => {
+      const v = new View();
+      v.resize(390, 844, 64, 80);
+      v.reset();
+      v.pan(-70, 20);
+      const before = place(v);
+      v.setCover(130);
+      v.fit(iss.track, iss.at);
+      v.reveal(...geosynchronous.at);
+      v.fit(geosynchronous.track, geosynchronous.at);
+      close(v);
+      place(v).forEach((n, i) => expect(n).toBeCloseTo(before[i], 6));
+    });
+
+    it.each([
+      ['drags', (v: View) => v.pan(30, 0)],
+      ['zooms', (v: View) => v.zoomBy(1.5)],
+      ['resets', (v: View) => v.reset()],
+    ])('leaves the map alone on closing if the user %s it meanwhile', (_, move) => {
+      const v = upright();
+      v.fit(iss.track, iss.at);
+      move(v);
+      const { zoom, centerLon } = v;
+      close(v);
+      expect([v.zoom, v.centerLon]).toEqual([zoom, centerLon]);
+    });
+  });
+
+  describe('on a phone held sideways', () => {
+    const make = () => {
+      const v = new View();
+      v.resize(844, 390, 0, 50);
+      v.reset();
+      return v;
+    };
+
+    it('keeps places where they are when the panel opens on the left', () => {
+      const v = make();
+      v.zoomBy(3);
+      const before = v.project(20, 0);
+      v.setCover(0, 290);
+      expect(v.cx).toBe((844 + 290) / 2);
+      expect(v.project(20, 0)[0]).toBeCloseTo(before[0], 6);
+    });
+
+    it('keeps the orbit out from under a notch on the right', () => {
+      const v = make();
+      v.setCover(0, 290, 47);
+      expect(v.cx).toBe((844 - 47 + 290) / 2);
+      v.fit([[179.9, 0], [-179.9, 0]], [0, 0]);
+      expect(v.project(179.9, 0)[0]).toBeLessThanOrEqual(844 - 47);
+      expect(v.project(-179.9, 0)[0]).toBeGreaterThanOrEqual(290);
+      expect(v.isClear(844 - 20, 170)).toBe(false);
+    });
+
+    it('reveals a satellite the panel would cover', () => {
+      const v = make();
+      v.zoomBy(3);
+      v.setCover(0, 290);
+      const [x, y] = [100, 170];
+      const phi = phiFromY(v.projection, (v.cy - y) / v.scale);
+      const lon = ((v.centerLon + (x - v.cx) / (v.scale * xf(v.projection, phi))) * 180) / Math.PI;
+      expect(v.isClear(x, y)).toBe(false);
+      v.reveal(lon, (phi * 180) / Math.PI);
+      expect(v.project(lon, (phi * 180) / Math.PI)[0]).toBeCloseTo(290 + 28, 6);
+    });
+  });
+
+  describe('when a phone is turned', () => {
+    it('keeps to the opening view, whose zoom depends on the shape of the screen', () => {
+      const v = new View();
+      v.resize(390, 844, 64, 80);
+      v.reset();
+      const { zoom } = v;
+      expect(zoom).toBeGreaterThan(1.4);
+      v.resize(844, 390, 0, 50);
+      expect(v.zoom).toBe(1);
+      expect(v.detailZoom).toBe(1);
+      v.resize(390, 844, 64, 80);
+      expect(v.zoom).toBe(zoom);
+    });
+
+    it('keeps to it through every size on the way', () => {
+      const v = new View();
+      v.resize(390, 664, 64, 99);
+      v.reset();
+      const { zoom } = v;
+      v.resize(750, 342, 64, 99);
+      v.resize(750, 342, 0, 75);
+      v.resize(390, 664, 0, 75);
+      v.resize(390, 664, 64, 99);
+      expect(v.zoom).toBe(zoom);
+    });
+
+    it('keeps a zoom the user chose', () => {
+      const v = new View();
+      v.resize(390, 844, 64, 80);
+      v.reset();
+      v.zoomBy(3);
+      const { zoom } = v;
+      v.resize(844, 390, 0, 50);
+      expect(v.zoom).toBe(zoom);
     });
   });
 });

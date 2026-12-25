@@ -68,6 +68,8 @@ export class SatLayer {
   target = -1;
   /** Indexes of the selected satellite and its launch siblings, which stay bright while the rest dim, or null. */
   highlight: { selected: number; siblings: readonly number[] } | null = null;
+  /** Dims every other satellite even without siblings to highlight, so the selected orbit stands out. */
+  dimsOthers = false;
   private readonly ctx: CanvasRenderingContext2D;
   private catalog: Catalog | null = null;
   /** Satellite indexes grouped by class, in draw order. */
@@ -119,7 +121,7 @@ export class SatLayer {
     // Class sizes apply as written at the reference scale. Dots grow slowly as the map gets bigger, and
     // shrink on phones so land stays visible.
     const grow = Math.pow(scale / REFERENCE_SCALE, 0.33);
-    const opacity = this.highlight ? DIMMED : 1;
+    const opacity = this.highlight || this.dimsOthers ? DIMMED : 1;
 
     this.groups.forEach((members, c) => {
       const cls = CLASSES[c];

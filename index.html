@@ -50,6 +50,7 @@
       <section id="panel" aria-labelledby="p-name" hidden>
         <header>
           <h2 id="p-name" tabindex="-1"></h2>
+          <button id="p-more" class="phone" type="button" aria-expanded="false" aria-controls="panel">Details</button>
           <button id="p-close" type="button" aria-label="Close details">×</button>
         </header>
         <div id="identity">
@@ -60,7 +61,10 @@
         <p id="orbit-note" class="note" hidden></p>
         <button id="launch" type="button" aria-pressed="true" hidden></button>
         <p id="launch-alone" class="note"></p>
-        <p class="note"><span class="key back"></span>last orbit <span class="key ahead"></span>next orbit</p>
+        <div id="orbit-key" class="note">
+          <span><span class="key back"></span>last orbit <span class="key ahead"></span>next orbit</span>
+          <button id="fit" class="phone" type="button">Fit orbit</button>
+        </div>
         <div id="attached" hidden>
           <h3 id="attached-title"></h3>
           <dl id="attached-list" aria-labelledby="attached-title"></dl>
@@ -84,7 +88,8 @@
             <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
             <button type="button" id="reset">Reset</button>
           </div>
-          <div class="group" role="group" aria-label="Map projection">
+          <button id="more" class="phone" type="button" aria-expanded="false" aria-controls="bar">More</button>
+          <div id="projections" class="group" role="group" aria-label="Map projection">
             <button type="button" data-projection="naturalEarth">Natural Earth</button>
             <button type="button" data-projection="equirectangular">Equirectangular</button>
           </div>

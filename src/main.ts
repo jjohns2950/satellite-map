@@ -33,6 +33,9 @@ const DATA_URL = `${import.meta.env.BASE_URL}data/`;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const int = new Intl.NumberFormat('en-US');
+/** The same conditions as in style.css. */
+const phone = matchMedia('(max-width: 720px), (max-height: 500px) and (orientation: landscape)');
+const sideways = matchMedia('(max-height: 500px) and (orientation: landscape)');
 
 const view = new View();
 const clock = new SimClock();
@@ -214,6 +217,9 @@ function deselect() {
   shownId = null;
   updateLaunch();
   $('panel').hidden = true;
+  setOpen($('panel'), $('p-more'), false);
+  layout(); // uncovers the map, so it can go back to where it was
+  view.unfit();
   dirty = true;
   if (hadFocus) satsCanvas.focus();
 }
@@ -247,6 +253,8 @@ const rows = Object.fromEntries(
 ) as Record<string, HTMLElement>;
 rows.launch.className = 'whole';
 rows.source.parentElement!.className = 'wide';
+/** What a phone shows before "Details" is tapped, along with the purpose. */
+for (const row of [rows.alt, rows.speed]) row.parentElement!.className = 'brief';
 const setLabel = (row: HTMLElement, label: string) => (row.previousElementSibling!.textContent = label);
 
 /** Takes in a satellite's data: one that was asked for, or new data for one that is selected. */
@@ -271,11 +279,33 @@ function receiveDetail(id: number, omm: Omm | null) {
   showDetails();
   if (!want) return;
   if (satellite.position) {
-    if (want.center) view.centerOn(...satellite.position);
-    else if (isNew) view.reveal(...satellite.position);
+    const { position, back, ahead } = satellite;
+    // A phone's opening view is too narrow for most orbits. Someone who zoomed in to tap wants to stay there.
+    const wantsOrbit = phone.matches && (want.center || (isNew && !view.isZoomedIn));
+    if (wantsOrbit && !(view.shows(back) && view.shows(ahead))) showOrbit();
+    else if (want.center && !phone.matches) view.centerOn(...position);
+    else if (want.center || isNew) view.reveal(...position);
   }
   if (want.center) $('p-name').focus();
 }
+
+/** Moves and zooms the map to show the whole orbit of the satellite in the details. */
+function showOrbit() {
+  const { position, back, ahead } = picked.main ?? {};
+  if (position) view.fit([...back!, ...ahead!], position);
+}
+$('fit').onclick = showOrbit;
+
+/** Shows or hides the part of the details, or of the bar, that a phone leaves out at first. */
+function setOpen(el: HTMLElement, button: HTMLElement, open: boolean) {
+  el.classList.toggle('open', open);
+  button.setAttribute('aria-expanded', String(open));
+}
+$('p-more').onclick = () => {
+  setOpen($('panel'), $('p-more'), !$('panel').classList.contains('open'));
+  $('panel').scrollTop = 0;
+};
+$('more').onclick = () => setOpen($('bar'), $('more'), !$('bar').classList.contains('open'));
 
 /** NORAD ID of the satellite the details showed last, or null if they were closed. */
 let shownId: number | null = null;
@@ -320,7 +350,11 @@ function showIdentity() {
   const identity = hasTemporaryNumber(omm) ? null : identities.find(id, omm.OBJECT_ID);
   $('identity-list').replaceChildren();
   if (state === 'ready') {
-    for (const [label, value] of identityRows(identity, omm)) addRow($('identity-list'), label).textContent = value;
+    for (const [label, value] of identityRows(identity, omm)) {
+      const row = addRow($('identity-list'), label);
+      row.textContent = value;
+      row.parentElement!.classList.toggle('brief', label === 'Purpose');
+    }
   }
   $('identity-note').textContent = {
     loading: 'Loading…',
@@ -359,6 +393,7 @@ function updateLaunch() {
   $('launch-alone').hidden = siblings.length > 0;
   $('launch-alone').textContent = text;
   layer.highlight = showSiblings && siblings.length > 0 ? { selected: index, siblings } : null;
+  layer.dimsOthers = phone.matches && selected !== null; // the map is small, and an orbit gets lost among the dots
   dirty = true;
 }
 
@@ -682,21 +717,45 @@ function measurePanels() {
 
 function layout() {
   pixelRatio = window.devicePixelRatio || 1;
-  const narrow = innerWidth <= 720;
-  const barHeight = $('bar').offsetHeight;
+  q.placeholder = phone.matches ? 'Search name or ID' : 'Search name or NORAD ID';
+  if (phone.matches && isFirstLayout) $<HTMLDetailsElement>('legend').open = false;
+  // Opened with "More", the bar covers the map for a moment instead of rescaling it.
+  const isOverlay = phone.matches && $('bar').classList.contains('open');
+  const barHeight = isOverlay ? view.bottom : $('bar').offsetHeight;
   document.documentElement.style.setProperty('--bar-height', `${barHeight}px`);
-  if (narrow && isFirstLayout) $<HTMLDetailsElement>('legend').open = false;
-  const top = narrow ? 128 : 0;
+  const searchBox = $('search').getBoundingClientRect();
+  const top = phone.matches && !sideways.matches ? Math.ceil(searchBox.bottom) + 4 : 0;
   if (view.width !== innerWidth || view.height !== innerHeight || view.top !== top || view.bottom !== barHeight) {
     view.resize(innerWidth, innerHeight, top, barHeight);
   }
-  const details = $('panel').offsetHeight;
-  view.setCover(narrow && details > 0 ? details + 8 : 0);
+  const details = $('panel').getBoundingClientRect(); // all zeros while closed
+  const isCovered = phone.matches && details.height > 0;
+  view.setCover(
+    isCovered && !sideways.matches ? details.height + 8 : 0,
+    isCovered && sideways.matches ? details.right + 8 : 0,
+    // The bar's padding is the width of a notch, if there is one.
+    isCovered && sideways.matches ? parseFloat(getComputedStyle($('bar')).paddingRight) : 0,
+  );
   if (isFirstLayout) view.reset();
   isFirstLayout = false;
   measurePanels();
 }
 addEventListener('resize', layout);
+for (const query of [phone, sideways]) {
+  query.addEventListener('change', () => {
+    setOpen($('bar'), $('more'), false);
+    layout();
+    updateLaunch(); // only a phone dims the others
+    // Turning the phone changes what fits.
+    if (phone.matches && !view.isZoomedIn) showOrbit();
+  });
+}
+
+/** Keeps the search results above the on-screen keyboard, which covers the page without resizing it. */
+const fitKeyboard = () =>
+  document.documentElement.style.setProperty('--visible-height', `${Math.round(visualViewport?.height ?? innerHeight)}px`);
+visualViewport?.addEventListener('resize', fitKeyboard);
+fitKeyboard();
 new ResizeObserver(layout).observe($('bar'));
 
 const panelObserver = new ResizeObserver(layout);

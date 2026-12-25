@@ -106,25 +106,41 @@ export class View {
   top = 0;
   bottom = 0;
   /**
-   * Extra height hidden at the bottom while the details panel is open on a phone. Unlike `bottom`
-   * it does not change the map's size, so opening the panel never rescales the map.
+   * What the details panel hides on a phone: height at the bottom, or width at the left when the phone is
+   * held sideways, where a notch may also hide some at the right. Unlike `bottom` they do not change the
+   * map's size, so opening the panel never rescales it.
    */
   cover = 0;
+  left = 0;
+  right = 0;
+  /** Where the map was before fit() moved it, in degrees, until the user moves it. */
+  private before: { zoom: number; lon: number; lat: number } | null = null;
   /** Bumped on every change, so the base map knows when to redraw. */
   version = 0;
 
   static readonly MAX_ZOOM = 40;
   /** Room above and below the whole map for longitude labels. */
   static readonly PAD_Y = 20;
+  static readonly PAD_X = 12;
 
   get cx() {
-    return this.width / 2;
+    return (this.left + this.width - this.right) / 2;
+  }
+
+  /** Scale at which the whole map fits in a space, with room around it. */
+  private scaleFor(width: number, height: number) {
+    const w = width - 2 * View.PAD_X;
+    const h = height - 2 * View.PAD_Y;
+    return Math.max(10, Math.min(w / (2 * Math.PI * xf(this.projection, 0)), h / (2 * yf(this.projection, HALF_PI))));
   }
 
   get fitScale() {
-    const w = this.width - 2 * 12;
-    const h = this.height - this.top - this.bottom - 2 * View.PAD_Y;
-    return Math.max(10, Math.min(w / (2 * Math.PI * xf(this.projection, 0)), h / (2 * yf(this.projection, HALF_PI))));
+    return this.scaleFor(this.width, this.height - this.top - this.bottom);
+  }
+
+  /** Zoom that shows the whole map. Below 1 only while the details leave too little room for it at 1. */
+  private get minZoom() {
+    return Math.min(1, this.scaleFor(this.clearWidth, this.clearBottom - this.top) / this.fitScale);
   }
 
   get scale() {
@@ -143,22 +159,39 @@ export class View {
    * closer than that, so it never needs a detail file.
    */
   get detailZoom() {
-    return this.zoom > this.openZoom * 1.01 ? this.zoom : 1;
+    return this.isZoomedIn ? this.zoom : 1;
+  }
+
+  /** Whether the user is closer than the opening view. */
+  get isZoomedIn() {
+    return this.zoom > this.openZoom * 1.01;
   }
 
   resize(width: number, height: number, top: number, bottom: number) {
     const lat = phiFromY(this.projection, (this.cy - this.midY) / this.scale);
+    const { openZoom, before } = this;
     Object.assign(this, { width, height, top, bottom });
+    // The opening view depends on the shape of the screen, so turning a phone changes it.
+    this.openZoom = this.homeZoom;
+    if (this.zoom === openZoom) this.zoom = this.openZoom;
+    if (before?.zoom === openZoom) before.zoom = this.openZoom;
     this.cy = this.midY + this.scale * yf(this.projection, lat);
     this.clamp();
   }
 
-  /** Changes the hidden height, leaving the map where it is unless that would uncover its edge. */
-  setCover(cover: number) {
-    // Always leave a usable strip of map, however short the screen. The panel's max-height leaves the same.
-    const next = Math.max(0, Math.min(cover, this.height - this.top - this.bottom - 64));
-    if (next === this.cover) return;
-    this.cover = next;
+  /** Changes what the details hide, leaving the map where it is unless that would uncover its edge. */
+  setCover(cover: number, left = 0, right = 0) {
+    // Always leave a usable strip of map, however small the screen.
+    const nextCover = Math.max(0, Math.min(cover, this.height - this.top - this.bottom - 64));
+    const nextLeft = Math.max(0, Math.min(left, this.width - 64));
+    if (nextCover === this.cover && nextLeft === this.left && right === this.right) return;
+    // The middle of the map moves over, so turn the globe to keep places where they are.
+    const { phi } = this.at(this.cx, this.midY);
+    const { cx } = this;
+    this.cover = nextCover;
+    this.left = nextLeft;
+    this.right = right;
+    this.centerLon += (this.cx - cx) / (this.scale * xf(this.projection, phi));
     this.clamp();
   }
 
@@ -167,11 +200,16 @@ export class View {
     return this.height - this.bottom - this.cover;
   }
 
+  private get clearWidth() {
+    return this.width - this.left - this.right;
+  }
+
   private get midY() {
     return (this.top + this.clearBottom) / 2;
   }
 
   private clamp() {
+    this.zoom = Math.min(View.MAX_ZOOM, Math.max(this.minZoom, this.zoom));
     const half = this.scale * yf(this.projection, HALF_PI);
     const lo = this.clearBottom - half;
     const hi = this.top + half;
@@ -192,15 +230,57 @@ export class View {
 
   /** Whether a screen point is on the part of the map that nothing covers. */
   isClear(x: number, y: number) {
-    return x >= 0 && x <= this.width && y >= this.top && y <= this.clearBottom;
+    return x >= this.left && x <= this.width - this.right && y >= this.top && y <= this.clearBottom;
+  }
+
+  /** Whether every one of these places, in degrees, is on the clear part of the map. Skips NaN. */
+  shows(places: readonly LonLat[]) {
+    return places.every((place) => Number.isNaN(place[0]) || this.isClear(...this.project(...place)));
+  }
+
+  /**
+   * Moves `center` to the middle of the clear part of the screen, and zooms out as far as it takes to show
+   * every one of `places`. Never zooms in. All in degrees; skips NaN. unfit() undoes it.
+   */
+  fit(places: readonly LonLat[], center: LonLat) {
+    const { projection } = this;
+    this.before ??= {
+      zoom: this.zoom,
+      lon: (this.centerLon * 180) / Math.PI,
+      lat: (this.at(this.cx, this.midY).phi * 180) / Math.PI,
+    };
+    let half = 0;
+    let [low, high] = [Infinity, -Infinity];
+    for (const [lon, lat] of [center, ...places]) {
+      if (Number.isNaN(lon)) continue;
+      const phi = (lat * Math.PI) / 180;
+      half = Math.max(half, ((Math.abs(wrap180(lon - center[0])) * Math.PI) / 180) * xf(projection, phi));
+      low = Math.min(low, yf(projection, phi));
+      high = Math.max(high, yf(projection, phi));
+    }
+    const w = this.clearWidth - 2 * View.PAD_X;
+    const h = this.clearBottom - this.top - 2 * View.PAD_Y;
+    const scale = Math.min(w / (2 * half), h / (high - low));
+    this.zoom = Math.max(this.minZoom, Math.min(this.zoom, scale / this.fitScale));
+    this.centerLon = (center[0] * Math.PI) / 180;
+    this.cy = this.midY + (this.scale * (low + high)) / 2;
+    this.clamp();
+  }
+
+  /** Puts the map back where it was before fit(), unless the user has moved it since. */
+  unfit() {
+    if (!this.before) return;
+    const { zoom, lon, lat } = this.before;
+    this.zoom = zoom;
+    this.centerOn(lon, lat);
   }
 
   /** Moves the map just enough to bring a place, given in degrees, into the clear part of the screen. */
   reveal(lonDeg: number, latDeg: number, margin = 28) {
     const [x, y] = this.project(lonDeg, latDeg);
-    const dx = Math.min(this.width - margin, Math.max(margin, x)) - x;
+    const dx = Math.min(this.width - this.right - margin, Math.max(this.left + margin, x)) - x;
     const dy = Math.min(this.clearBottom - margin, Math.max(this.top + margin, y)) - y;
-    if (Math.hypot(dx, dy) > 0.01) this.pan(dx, dy, x, y);
+    if (Math.hypot(dx, dy) > 0.01) this.move(dx, dy, x, y);
   }
 
   /** Longitude relative to the view center, and latitude, under a screen point (radians). */
@@ -211,6 +291,11 @@ export class View {
 
   /** Moves the point at (px, py) by (dx, dy): sideways turns the globe, so the map wraps. */
   pan(dx: number, dy: number, px = this.cx, py = this.midY) {
+    this.before = null;
+    this.move(dx, dy, px, py);
+  }
+
+  private move(dx: number, dy: number, px: number, py: number) {
     const { phi } = this.at(px, py);
     this.centerLon -= dx / (this.scale * xf(this.projection, phi));
     this.cy += dy;
@@ -218,8 +303,9 @@ export class View {
   }
 
   zoomBy(factor: number, px = this.cx, py = this.midY) {
+    this.before = null;
     const before = this.at(px, py);
-    this.zoom = Math.min(View.MAX_ZOOM, Math.max(1, this.zoom * factor));
+    this.zoom = Math.min(View.MAX_ZOOM, Math.max(this.minZoom, this.zoom * factor));
     this.cy = py + this.scale * yf(this.projection, before.phi);
     if (Math.abs(before.lambda) <= Math.PI) {
       this.centerLon += before.lambda - (px - this.cx) / (this.scale * xf(this.projection, before.phi));
@@ -228,6 +314,7 @@ export class View {
   }
 
   centerOn(lonDeg: number, latDeg: number) {
+    this.before = null;
     this.centerLon = (lonDeg * Math.PI) / 180;
     this.cy = this.midY + this.scale * yf(this.projection, (latDeg * Math.PI) / 180);
     this.clamp();

@@ -13,6 +13,7 @@ It also shows 467 unlisted objects, mostly classified government satellites whos
 - Purple marks an unlisted object, tracked by hobbyists. Its details say where the orbit comes from, when the object was last observed and whether the orbit is too old to trust. See [Unlisted objects](#unlisted-objects).
 - Shift-clicking adds a satellite to the ones already selected, so several orbits show at once, and shift-clicking it again takes it out. The details and launch siblings are those of the one added last. Holding `Shift` while choosing a search result adds it too. A plain click goes back to one. There is no touch equivalent.
 - Selecting a satellite also highlights its launch siblings, the other active satellites from the same launch, and dims the rest. The "Launch siblings" button in the details counts them and turns the highlight on and off.
+- On a phone, everything opens small so the map stays in view. See [On a phone](#on-a-phone).
 - The International Space Station (ISS) and the Chinese one, Tiangong (CSS), are always labeled. Each is one dot, although the data lists its modules and docked craft as satellites of their own. A station's launch is that of its first module: 1998 for the ISS, 2021 for Tiangong. Its details list everything attached, each with its own launch year, and searching for any of them opens the station. Its identity is that of the first module, and says so.
 - Satellites released from the ISS carry its launch ID, 1998-067, although they went up years later. They are not counted as its siblings. Their details say "Released from ISS" instead, and give the real launch date and number if GCAT has them, or "unknown" if not.
 - Where satellites crowd together, a click picks the nearest in reach (8 px for a mouse, 20 px for a finger). Zoom in to tell them apart. With a mouse, a thin ring marks the satellite a click would pick.
@@ -33,6 +34,16 @@ The first matching rule sets the class:
 | Geosynchronous | Period of 1,400 to 1,520 minutes |
 | Low orbit | Period of 128 minutes or less, which is an average altitude up to about 2,000 km |
 | Medium orbit | Everything else, mostly navigation satellites |
+
+## On a phone
+
+- Selecting a satellite zooms out until its whole orbit fits, and dims every other satellite that is not a launch sibling. Closing the details puts the map back, unless you have moved it since.
+- If you had already zoomed in and tap a satellite, the map stays there. "Fit orbit" shows the whole orbit. Choosing a search result always does.
+- The details open with the name, purpose, altitude and speed. "Details" shows the rest, and still leaves room for the whole map above it.
+- "Classes" opens the legend and the number of satellites shown. "More" opens the map projection, the age of the data and the credits. A warning about old data shows without opening anything.
+- Held sideways, the details open at the left and the map moves over beside them.
+
+These apply to screens up to 720 px wide, and to screens up to 500 px high that are wider than they are high.
 
 ## Map detail by zoom
 

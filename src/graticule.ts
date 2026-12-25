@@ -38,8 +38,9 @@ export function visibleGrid(view: View): Grid {
     if (Math.abs(k * step) < 90) lats.push(k * step || 0);
   }
   // Meridians bunch together towards the poles, so the row nearest a pole shows the widest range.
+  // The left side is the longer one, if the two differ.
   const narrowest = xf(view.projection, Math.max(Math.abs(phiMin), Math.abs(phiMax)));
-  const reach = Math.min(180, view.width / 2 / (view.scale * narrowest) / RAD);
+  const reach = Math.min(180, view.cx / (view.scale * narrowest) / RAD);
   const center = view.centerLon / RAD;
   const lons: Grid['lons'] = [];
   for (let k = Math.ceil((center - reach) / step - 1e-9); k * step <= center + reach + 1e-9; k++) {
@@ -86,15 +87,15 @@ export interface Box {
 
 /**
  * Where a latitude label can go without sitting behind a panel: moved sideways towards the middle
- * of the map, or null if a panel spans that whole side.
+ * of the map, or null if a panel spans that whole side. `middle` is where that middle is.
  */
-export function clearOfPanels(x: number, y: number, width: number, viewWidth: number, panels: readonly Box[]) {
-  const onLeft = x + width / 2 < viewWidth / 2;
+export function clearOfPanels(x: number, y: number, width: number, middle: number, panels: readonly Box[]) {
+  const onLeft = x + width / 2 < middle;
   for (const p of panels) {
     if (y + 8 < p.top || y - 8 > p.bottom || x > p.right + 4 || x + width < p.left - 4) continue;
     x = onLeft ? p.right + 6 : p.left - 6 - width;
   }
-  const stillOnSide = onLeft ? x + width < viewWidth / 2 : x > viewWidth / 2;
+  const stillOnSide = onLeft ? x + width < middle : x > middle;
   return stillOnSide ? x : null;
 }
 
@@ -146,7 +147,7 @@ export function drawGridLabels(ctx: CanvasRenderingContext2D, view: View, panels
     const text = latLabel(lat);
     const { width } = ctx.measureText(text);
     const place = (x: number) => {
-      const clear = clearOfPanels(x, y, width, view.width, panels);
+      const clear = clearOfPanels(x, y, width, view.cx, panels);
       if (clear !== null) write(text, clear, y, clear, width);
     };
     // Outside the map where there is room, otherwise just inside the map or screen edge.

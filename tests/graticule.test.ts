@@ -58,12 +58,21 @@ describe('latitude and longitude grid', () => {
     expect(g.lons.length).toBeLessThan(25);
   });
 
+  it('reaches the left edge when the details push the middle of the map to the right', () => {
+    const v = make(844, 390);
+    v.zoomBy(6);
+    v.setCover(0, 290);
+    const g = visibleGrid(v);
+    const x = (rel: number) => v.cx + (v.scale * rel * Math.PI) / 180;
+    expect(x(g.lons[0].rel)).toBeLessThan((v.scale * g.step * Math.PI) / 180);
+  });
+
   it('moves labels beside an open panel, and drops them behind a full-width one', () => {
     const side = { left: 12, right: 244, top: 12, bottom: 332 };
     const details = { left: 1160, right: 1428, top: 12, bottom: 305 };
-    expect(clearOfPanels(5, 100, 28, 1440, [side, details])).toBe(250);
-    expect(clearOfPanels(1407, 100, 28, 1440, [side, details])).toBe(1126);
-    expect(clearOfPanels(5, 500, 28, 1440, [side, details])).toBe(5);
-    expect(clearOfPanels(5, 550, 28, 390, [{ left: 8, right: 382, top: 482, bottom: 672 }])).toBeNull();
+    expect(clearOfPanels(5, 100, 28, 720, [side, details])).toBe(250);
+    expect(clearOfPanels(1407, 100, 28, 720, [side, details])).toBe(1126);
+    expect(clearOfPanels(5, 500, 28, 720, [side, details])).toBe(5);
+    expect(clearOfPanels(5, 550, 28, 195, [{ left: 8, right: 382, top: 482, bottom: 672 }])).toBeNull();
   });
 });

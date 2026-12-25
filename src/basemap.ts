@@ -100,7 +100,7 @@ export class BaseMap {
     const detail = this.detail.map(files);
     if (detail) {
       // Cells on the edge of the map run past it.
-      const showsEdge = Math.PI * view.scale * xf(view.projection, Math.PI / 2) < view.width / 2;
+      const showsEdge = Math.PI * view.scale * xf(view.projection, Math.PI / 2) < view.cx;
       ctx.save();
       if (showsEdge) ctx.clip();
       this.drawWaterAndLand(detail, dpr);

@@ -88,6 +88,11 @@ a {
   color: inherit;
 }
 
+/* Buttons that only a phone needs, where the details and the bar open small. */
+.phone {
+  display: none;
+}
+
 /* Search and legend */
 
 #side {
@@ -467,56 +472,186 @@ footer {
   text-decoration: underline;
 }
 
-@media (max-width: 720px) {
+/*
+ * Phones. Everything opens small, so the map and the selected orbit stay in view. main.ts has the same two
+ * conditions: a phone, and a phone held sideways.
+ */
+@media (max-width: 720px), (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --surface: #0d1319; /* opaque, because here panels open over each other */
+    --left: max(8px, env(safe-area-inset-left));
+    --right: max(8px, env(safe-area-inset-right));
+    --top: max(8px, env(safe-area-inset-top));
+    /* Bottom of the search box. */
+    --under-search: calc(var(--top) + 52px);
+  }
+
+  .phone {
+    display: block;
+    flex: none;
+    height: 36px;
+    padding: 0 10px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+  }
+
+  .phone[aria-expanded='true'] {
+    background: var(--active);
+    color: var(--text);
+  }
+
+  /* One row: the search box, and a button for the classes. */
+
   #side {
-    top: 8px;
-    left: 8px;
-    right: 8px;
+    z-index: 2; /* the open list of classes covers the details for as long as it is open */
+    top: var(--top);
+    left: var(--left);
+    right: var(--right);
+    display: flex;
+    flex-direction: column;
     width: auto;
+  }
+
+  #search {
+    padding: 6px 96px 6px 6px;
   }
 
   #q {
     height: 38px;
     font-size: 16px; /* stops iOS zooming the page on focus */
+    text-overflow: ellipsis;
   }
 
   #results {
-    top: 42px;
+    top: 48px;
+    left: 6px;
+    right: 6px;
+    /* main.ts sets the height that the on-screen keyboard leaves. */
+    max-height: min(264px, calc(var(--visible-height, 100vh) - var(--under-search) - 8px));
+  }
+
+  #results li {
+    padding-block: 9px;
+  }
+
+  #legend {
+    border-top: 0;
+  }
+
+  #legend summary {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 84px;
+    height: 38px;
+    padding: 0 10px;
+    line-height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+  }
+
+  #legend[open] summary {
+    background: var(--active);
+    color: var(--text);
+  }
+
+  /* The title and the number shown come with the classes. Until then only screen readers get them. */
+  #side:not(:has(#legend[open])) h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  h1 {
+    order: 1;
+    padding: 4px 10px;
+  }
+
+  #legend {
+    order: 2;
   }
 
   /* Columns as wide as their labels need, so "Other broadband" stays on one line at 390 px. */
   #classes {
     display: grid;
     grid-template-columns: auto auto;
+    max-height: calc(100dvh - var(--under-search) - var(--bar-height, 80px) - 66px);
+    overflow-y: auto;
   }
 
   #classes button {
     padding: 8px 10px;
   }
 
-  #legend summary {
-    padding: 9px 10px;
-  }
+  /* The details open with only what matters next to the orbit. "Details" shows the rest. */
 
   #panel {
     top: auto;
-    left: 8px;
-    right: 8px;
-    bottom: calc(var(--bar-height, 150px) + 8px);
+    left: var(--left);
+    right: var(--right);
+    bottom: calc(var(--bar-height, 80px) + 8px);
     width: auto;
-    /* Below the search box, with at least a strip of map between. Shorter phones scroll the panel. */
-    max-height: calc(100% - var(--bar-height, 150px) - 8px - 128px - 64px);
+    /* Leaves room for the whole map, which is about half as high as the screen is wide. */
+    max-height: calc(100% - var(--under-search) - var(--bar-height, 80px) - 52vw - 40px);
+  }
+
+  #panel:not(.open) :is(#launch, #launch-alone, #attached, #identity-list div:not(.brief), #p-list div:not(.brief)) {
+    display: none;
+  }
+
+  #panel header {
+    align-items: center;
+    gap: 6px;
+    padding: 4px 4px 4px 10px;
+  }
+
+  h2 {
+    flex: 1;
+  }
+
+  #panel:not(.open) h2,
+  #panel:not(.open) #identity dd {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #panel:not(.open) #identity {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  #p-close {
+    width: 40px;
+    height: 36px;
+  }
+
+  #orbit-key {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: 4px;
+    white-space: nowrap;
   }
 
   #launch {
     min-height: 36px;
   }
 
-  /* The right column holds the longest row, the launch number. */
   #p-list,
   #attached-list {
     display: grid;
-    grid-template-columns: 7fr 8fr;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* Columns as wide as their rows need, so "Launch number" stays on one line at 390 px. */
+  #p-list {
+    grid-template-columns: auto auto;
   }
 
   #p-list div,
@@ -528,40 +663,131 @@ footer {
     grid-column: 1 / -1;
   }
 
-  #p-close {
-    width: 40px;
-    height: 32px;
+  /* Two rows: the time, and the buttons. "More" shows the rest above them, so the button stays put. */
+
+  #bar {
+    z-index: 1; /* opens over the details */
+    display: flex;
+    flex-direction: column;
+    padding-inline: var(--left) var(--right);
   }
 
   #controls {
-    gap: 8px;
-    padding: 8px 8px 6px;
+    gap: 6px;
+    padding: 6px 0;
   }
 
   #clock {
     width: 100%;
     justify-content: space-between;
+    white-space: nowrap;
+  }
+
+  .group {
+    flex: auto;
   }
 
   .group button {
+    flex: auto;
+    min-width: 30px;
     height: 36px;
-    min-width: 36px;
+    padding: 0 5px;
   }
 
   #age {
     margin-left: 0;
   }
 
+  #age:not(.warn) {
+    order: -2;
+    width: 100%;
+  }
+
+  #projections {
+    order: -1;
+    width: 100%;
+  }
+
+  /* A warning about old data always shows. */
+  #bar:not(.open) :is(#projections, footer, #age:not(.warn)) {
+    display: none;
+  }
+
   footer {
-    padding: 0 8px 8px;
+    order: -1;
+    padding: 8px 0 0;
     font-size: 11px;
   }
 }
 
-/* Room for two columns of class labels on the narrowest phones. One column would run under the bottom bar. */
+/* Too narrow for both times. */
 @media (max-width: 350px) {
+  #bar:not(.open) #local {
+    display: none;
+  }
+
+  #bar.open #clock {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .group button {
+    min-width: 26px;
+    padding: 0 3px;
+  }
+
+  #more {
+    padding: 0 7px;
+  }
+
+  /* Room for two columns of class labels. One column would run under the bottom bar. */
   #classes button {
     column-gap: 4px;
     padding-inline: 5px;
+  }
+}
+
+/* A phone held sideways: the details go under the search box, and the bar is one row. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #side,
+  #panel {
+    right: auto;
+    width: 290px;
+  }
+
+  #panel {
+    top: calc(var(--under-search) + 8px);
+    bottom: auto;
+    max-height: calc(100% - var(--under-search) - var(--bar-height, 50px) - 16px);
+  }
+
+  #panel.open #p-list {
+    display: block;
+  }
+
+  /* Covers part of the bar while open, so every class fits. */
+  #classes {
+    grid-template-columns: auto;
+    max-height: calc(100dvh - var(--under-search) - 62px);
+  }
+
+  #classes button {
+    padding-block: 4px;
+  }
+
+  #dropped {
+    padding-block: 4px 6px;
+  }
+
+  #clock {
+    width: auto;
+    margin-right: auto;
+  }
+}
+
+/* Too narrow for both times beside the buttons. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 760px) {
+  #local {
+    display: none;
   }
 }

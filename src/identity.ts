@@ -22,8 +22,6 @@ export interface Identity {
 }
 
 export interface Identities {
-  /** Date of GCAT's own update. */
-  updated: string | null;
   find(id: number, designator?: string): Identity | null;
 }
 
@@ -51,7 +49,6 @@ export function readIdentity(file: IdentityFile): Identities {
   file.ids.forEach((step, row) => rows.set((id += step), row));
   const { texts } = file;
   return {
-    updated: file.updated,
     /**
      * The match for a catalog number, or null. `designator` is CelesTrak's international designator, such as
      * 2014-058A: if it names another launch than GCAT does, the two are not talking about the same satellite.
@@ -116,10 +113,6 @@ export class IdentityStore {
   constructor(load: () => Promise<unknown>, changed: () => void) {
     this.load = load;
     this.changed = changed;
-  }
-
-  get updated(): string | null {
-    return this.current?.updated ?? null;
   }
 
   /** `key` names the orbits on the map. */

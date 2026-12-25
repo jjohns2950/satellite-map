@@ -344,11 +344,6 @@ dd {
   border-bottom: 1px solid var(--line);
 }
 
-#identity h3 {
-  padding-top: 0;
-  color: var(--muted);
-}
-
 #identity .note {
   padding-top: 2px;
 }

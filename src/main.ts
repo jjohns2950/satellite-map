@@ -316,16 +316,15 @@ function showIdentity() {
   if (!picked.main || !meta) return;
   identities.want(meta.fetchedAt);
   const { id, omm } = picked.main;
-  const { state, updated } = identities;
+  const { state } = identities;
   const identity = hasTemporaryNumber(omm) ? null : identities.find(id, omm.OBJECT_ID);
-  $('identity-title').textContent = `Identity, from GCAT${updated ? ` (${updated})` : ''}`;
   $('identity-list').replaceChildren();
   if (state === 'ready') {
     for (const [label, value] of identityRows(identity, omm)) addRow($('identity-list'), label).textContent = value;
   }
   $('identity-note').textContent = {
     loading: 'Loading…',
-    failed: 'Could not load this. Trying again soon.',
+    failed: 'Could not load the owner and purpose. Trying again soon.',
     ready: identity || hasTemporaryNumber(omm) ? '' : 'GCAT has no confirmed match for this catalog number.',
   }[state];
   $('identity-note').hidden = $('identity-note').textContent === '';

@@ -13,7 +13,7 @@ const tables: GcatTables = {
   orgs: read('orgs'),
 };
 const file = buildIdentity(tables);
-const { find, updated } = readIdentity(file);
+const { find } = readIdentity(file);
 
 describe('building identities from GCAT', () => {
   it('gives owner, country, maker, purpose and launch', () => {
@@ -79,7 +79,7 @@ describe('building identities from GCAT', () => {
   });
 
   it("carries the date of GCAT's own update", () => {
-    expect(updated).toBe('24 Dec 2026');
+    expect(file.updated).toBe('24 Dec 2026');
   });
 
   it('stops on a missing column rather than publishing blanks', () => {

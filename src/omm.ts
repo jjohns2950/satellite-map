@@ -78,6 +78,9 @@ export const observedMs = (o: Omm) => (o.OBSERVED === undefined ? epochMs(o) : o
 /** Observers number objects they have not matched to the US catalog from 90000 to 99999, which it does not use. */
 export const hasTemporaryNumber = (o: Omm) => isHobbyist(o) && o.NORAD_CAT_ID >= 90_000 && o.NORAD_CAT_ID < 100_000;
 
+/** What to call an object on the map. An observer's own label must not pass for a confirmed identity. */
+export const titleOf = (o: Omm) => (hasTemporaryNumber(o) ? 'Unknown' : o.OBJECT_NAME);
+
 /** Low orbits decay and change quickly. High ones keep their shape for years. The limits are a judgment. */
 const OLD_LOW_MS = 60 * 86_400_000;
 const OLD_HIGH_MS = 730 * 86_400_000;

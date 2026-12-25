@@ -35,7 +35,10 @@ export function orbitNotes(o: Omm, now: number): string[] {
   const notes = ['Orbit from hobbyist observers, collected by Mike McCants. CelesTrak does not list this object.'];
   if (isOldOrbit(o, now)) notes.push('This orbit is old, so any position is a rough guess.');
   if (hasTemporaryNumber(o)) {
-    notes.push('Observers have not matched it to a catalog number. It may be the same satellite as another one shown here.');
+    const called = /^unk/i.test(o.OBJECT_NAME) ? '' : ` call it "${o.OBJECT_NAME}" but`;
+    notes.push(
+      `Observers${called} have not matched it to a catalog number. It may be the same satellite as another one shown here.`,
+    );
   }
   return notes;
 }

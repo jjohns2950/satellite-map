@@ -3,7 +3,7 @@ import { buildHobbyist } from '../scripts/hobbyist.mjs';
 import { CLASSES, CLASS_INDEX } from '../src/classes.ts';
 import { ageText, orbitNotes } from '../src/format.ts';
 import { readHobbyists, withoutListed } from '../src/hobbyist.ts';
-import { classOf, hasTemporaryNumber, isHobbyist, launchId, observedMs, type Omm } from '../src/omm.ts';
+import { classOf, hasTemporaryNumber, isHobbyist, launchId, observedMs, titleOf, type Omm } from '../src/omm.ts';
 import { byId, seed } from './helpers.ts';
 import { fakeTle, type FakeTle } from './tle.ts';
 
@@ -60,6 +60,12 @@ describe('hobbyist orbits', () => {
     expect(launchId(object({ id: '99051' }))).toBeNull();
   });
 
+  it('are titled "Unknown" under a temporary number, whatever observers call them', () => {
+    expect(titleOf(object({ id: '99051', name: 'StarSh train' }))).toBe('Unknown');
+    expect(titleOf(object({ id: '62355', name: 'USA 456 StarSh' }))).toBe('USA 456 Starshield');
+    expect(titleOf(byId(25544))).toBe(byId(25544).OBJECT_NAME);
+  });
+
   it('give way to CelesTrak where both have an object', () => {
     const both = [object({ id: '25544' }), object({ id: '39462' })];
     expect(withoutListed(both, seed).map((o) => o.NORAD_CAT_ID)).toEqual([39_462]);
@@ -104,9 +110,13 @@ describe('what the details say about an orbit', () => {
     ]);
   });
 
-  it('that one with a temporary number may be on the map twice', () => {
-    expect(orbitNotes(object({ id: '99051', epoch: daysAgo(10) }), now)[1]).toBe(
-      'Observers have not matched it to a catalog number. It may be the same satellite as another one shown here.',
+  it.each([
+    ['StarSh', 'Observers call it "Starshield" but have not matched it to a catalog number.'],
+    ['Unknown', 'Observers have not matched it to a catalog number.'],
+    ['Unk 230614', 'Observers have not matched it to a catalog number.'],
+  ])('what observers call one with a temporary number, and that it may be on the map twice: %s', (name, start) => {
+    expect(orbitNotes(object({ id: '99051', name, epoch: daysAgo(10) }), now)[1]).toBe(
+      `${start} It may be the same satellite as another one shown here.`,
     );
   });
 

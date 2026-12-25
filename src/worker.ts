@@ -1,7 +1,7 @@
 import type { SatRec } from 'satellite.js';
 import { CLASSES, CLASS_INDEX } from './classes.ts';
 import { readHobbyists, withoutListed } from './hobbyist.ts';
-import { classOf, launchId, parseOmmCsv, type Omm } from './omm.ts';
+import { classOf, launchId, parseOmmCsv, titleOf, type Omm } from './omm.ts';
 import { propagateAll, toSatrec } from './orbit.ts';
 import type { FromWorker, ToWorker } from './protocol.ts';
 import { groupStations } from './stations.ts';
@@ -52,7 +52,7 @@ async function load(url: string, hobbyistUrl: string, key: string) {
       type: 'loaded',
       key,
       catalog: {
-        names: omms.map((o) => o.OBJECT_NAME),
+        names: omms.map(titleOf),
         ids: Int32Array.from(omms, (o) => o.NORAD_CAT_ID),
         classes: classes.slice(),
         launches: omms.map(launchId),

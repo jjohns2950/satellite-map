@@ -16,6 +16,7 @@ import {
   observedMs,
   periodMinutes,
   siblingsOf,
+  titleOf,
   type Omm,
 } from './omm.ts';
 import { groundTrack, stateAt, toSatrec } from './orbit.ts';
@@ -258,7 +259,7 @@ function receiveDetail(id: number, omm: Omm | null) {
     id,
     omm,
     rec: toSatrec(omm),
-    name: omm.OBJECT_NAME,
+    name: titleOf(omm),
     classIndex: CLASSES.findIndex((c) => c.id === classOf(omm)),
     position: null,
     back: [],

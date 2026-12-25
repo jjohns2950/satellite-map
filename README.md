@@ -72,7 +72,7 @@ All 467 objects in the files are included (25 December 2026). Where CelesTrak ha
 - **Age.** One file, `classfd`, gives each orbit as last observed. The other, `inttles`, carries 65 of them forward to today. The map uses the second for the position and the first for the "last observed" date, because the second is dated today even for an object last seen seven years ago.
 - **Old orbits.** The limits of 60 days and two years are a judgment, not a measured error. The legend can hide the old ones.
 - **No position.** The orbit model cannot place six objects, whose orbits are too old. Search still finds them.
-- **Temporary numbers.** 162 objects have a number from 90000 to 99999, which observers give to what they cannot match to the catalog. Their identity and launch are unknown, and the name shown is only what observers call them, for most "Starshield". Some may be the same satellite as another one on the map.
+- **Temporary numbers.** 162 objects have a number from 90000 to 99999, which observers give to what they cannot match to the catalog. Their identity and launch are unknown, so they are titled "Unknown". The note in their details gives what observers call them, for most "Starshield". Search finds them by number. Some may be the same satellite as another one on the map.
 - **Came down.** GCAT has five of them as no longer in orbit. Their details give the date.
 
 ## Identities

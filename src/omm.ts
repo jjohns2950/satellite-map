@@ -54,8 +54,8 @@ export function apogeeKm(o: Omm): number {
   return Math.cbrt(MU / (n * n)) * (1 + o.ECCENTRICITY) - EARTH_RADIUS_KM;
 }
 
-export function classOf(o: Omm, now = Date.now()): ClassId {
-  if (isHobbyist(o)) return isOldOrbit(o, now) ? 'unlistedOld' : 'unlisted';
+export function classOf(o: Omm): ClassId {
+  if (isHobbyist(o)) return 'unlisted';
   return classify({
     noradId: o.NORAD_CAT_ID,
     name: o.OBJECT_NAME,

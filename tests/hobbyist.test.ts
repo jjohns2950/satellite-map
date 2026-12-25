@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildHobbyist } from '../scripts/hobbyist.mjs';
-import { CLASSES, CLASS_INDEX } from '../src/classes.ts';
+import { CLASSES } from '../src/classes.ts';
 import { ageText, orbitNotes } from '../src/format.ts';
 import { readHobbyists, withoutListed } from '../src/hobbyist.ts';
-import { classOf, hasTemporaryNumber, isHobbyist, launchId, observedMs, titleOf, type Omm } from '../src/omm.ts';
+import { classOf, hasTemporaryNumber, isHobbyist, isOldOrbit, launchId, observedMs, titleOf, type Omm } from '../src/omm.ts';
 import { byId, seed } from './helpers.ts';
 import { fakeTle, type FakeTle } from './tle.ts';
 
@@ -23,18 +23,23 @@ const daysAgo = (n: number) => {
 
 describe('hobbyist orbits', () => {
   it('have a class of their own, whatever the orbit or name', () => {
-    expect(classOf(object({ epoch: daysAgo(10) }), now)).toBe('unlisted');
-    expect(classOf(object({ epoch: daysAgo(10), motion: HIGH }), now)).toBe('unlisted');
-    expect(classOf(object({ epoch: daysAgo(10), eccentricity: '7000000', motion: '2.00000000' }), now)).toBe('unlisted');
+    expect(classOf(object())).toBe('unlisted');
+    expect(classOf(object({ motion: HIGH }))).toBe('unlisted');
+    expect(classOf(object({ eccentricity: '7000000', motion: '2.00000000' }))).toBe('unlisted');
     expect(isHobbyist(byId(25544))).toBe(false);
+  });
+
+  it('are one class, however long ago they were observed', () => {
+    expect(classOf(object({ epoch: '19001.00000000' }))).toBe('unlisted');
+    expect(CLASSES.filter((c) => c.label.includes('Unlisted')).map((c) => c.label)).toEqual(['Unlisted']);
   });
 
   it.each([
     ['low', 60, LOW],
     ['high', 730, HIGH],
   ])('in %s orbit are old when last observed more than %d days ago', (_name, limit, motion) => {
-    expect(classOf(object({ epoch: daysAgo(limit), motion }), now)).toBe('unlisted');
-    expect(classOf(object({ epoch: daysAgo(limit + 1), motion }), now)).toBe('unlistedOld');
+    expect(isOldOrbit(object({ epoch: daysAgo(limit), motion }), now)).toBe(false);
+    expect(isOldOrbit(object({ epoch: daysAgo(limit + 1), motion }), now)).toBe(true);
   });
 
   it('are old by the last observation, not by the date of the daily file', () => {
@@ -45,12 +50,12 @@ describe('hobbyist orbits', () => {
     );
     const [o] = readHobbyists(file);
     expect(observedMs(o)).toBe(now - 900 * day);
-    expect(classOf(o, now)).toBe('unlistedOld');
+    expect(isOldOrbit(o, now)).toBe(true);
   });
 
   it('are old if nobody says when they were observed', () => {
     const file = buildHobbyist('', fakeTle({ id: '03889', epoch: daysAgo(0) }), { fetchedAt: '', etags: {} });
-    expect(classOf(readHobbyists(file)[0], now)).toBe('unlistedOld');
+    expect(isOldOrbit(readHobbyists(file)[0], now)).toBe(true);
   });
 
   it('know a temporary number from a catalog number', () => {
@@ -74,21 +79,6 @@ describe('hobbyist orbits', () => {
   it('are refused if the file is something else', () => {
     expect(() => readHobbyists({ hello: 1 })).toThrow();
     expect(() => readHobbyists(null)).toThrow();
-  });
-});
-
-describe('the two classes', () => {
-  it('are named for not being listed, without mention of hobbyists', () => {
-    expect([CLASSES[CLASS_INDEX.unlisted].label, CLASSES[CLASS_INDEX.unlistedOld].label]).toEqual([
-      'Unlisted',
-      'Unlisted, old orbit',
-    ]);
-  });
-
-  it('share a color, and old orbits are hollow', () => {
-    const [current, old] = [CLASSES[CLASS_INDEX.unlisted], CLASSES[CLASS_INDEX.unlistedOld]];
-    expect(old.color).toBe(current.color);
-    expect([current.hollow, old.hollow]).toEqual([undefined, true]);
   });
 });
 

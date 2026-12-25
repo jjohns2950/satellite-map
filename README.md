@@ -10,7 +10,7 @@ It also shows 467 unlisted objects, mostly classified government satellites whos
 - The legend filters by class and counts the satellites in each. Search takes a name or a NORAD catalog number.
 - Clicking or tapping a satellite shows its altitude, speed, position, orbit and launch number (the year and that year's count, such as 2022-053), plus its path over the ground for the last orbit (dashed) and the next one (solid).
 - The details start with what the satellite is: its purpose, owner, country, maker and launch date, from the GCAT catalog, with the date of GCAT's last update. Where GCAT has no confirmed match, they say "unknown". See [Identities](#identities).
-- Purple marks an unlisted object, tracked by hobbyists: a dot, or a ring if its orbit is old. Its details say where the orbit comes from and when the object was last observed. See [Unlisted objects](#unlisted-objects).
+- Purple marks an unlisted object, tracked by hobbyists. Its details say where the orbit comes from, when the object was last observed and whether the orbit is too old to trust. See [Unlisted objects](#unlisted-objects).
 - Shift-clicking adds a satellite to the ones already selected, so several orbits show at once, and shift-clicking it again takes it out. The details and launch siblings are those of the one added last. Holding `Shift` while choosing a search result adds it too. A plain click goes back to one. There is no touch equivalent.
 - Selecting a satellite also highlights its launch siblings, the other active satellites from the same launch, and dims the rest. The "Launch siblings" button in the details counts them and turns the highlight on and off.
 - The International Space Station (ISS) and the Chinese one, Tiangong (CSS), are always labeled. Each is one dot, although the data lists its modules and docked craft as satellites of their own. A station's launch is that of its first module: 1998 for the ISS, 2021 for Tiangong. Its details list everything attached, each with its own launch year, and searching for any of them opens the station. Its identity is that of the first module, and says so.
@@ -25,8 +25,7 @@ The first matching rule sets the class:
 
 | Class | Rule |
 | --- | --- |
-| Unlisted, old orbit | Not in CelesTrak's data, last observed more than 60 days ago in low orbit, or two years ago in a higher one |
-| Unlisted | Everything else that is not in CelesTrak's data |
+| Unlisted | Not in CelesTrak's data |
 | Space stations | NORAD 25544 (ISS) and 48274 (Tiangong), the first module of each |
 | Starlink, OneWeb | Name |
 | Highly elliptical | Eccentricity of 0.25 or more |
@@ -70,7 +69,7 @@ These are mostly classified government satellites, such as US spy satellites, wh
 All 467 objects in the files are included (25 December 2026). Where CelesTrak has an object too, only CelesTrak's orbit is used, which so far is never.
 
 - **Age.** One file, `classfd`, gives each orbit as last observed. The other, `inttles`, carries 65 of them forward to today. The map uses the second for the position and the first for the "last observed" date, because the second is dated today even for an object last seen seven years ago.
-- **Old orbits.** The limits of 60 days and two years are a judgment, not a measured error. The legend can hide the old ones.
+- **Old orbits.** The details warn that the position is a rough guess if the object was last observed more than 60 days ago in low orbit, or two years ago in a higher one. These limits are a judgment, not a measured error.
 - **No position.** The orbit model cannot place six objects, whose orbits are too old. Search still finds them.
 - **Temporary numbers.** 162 objects have a number from 90000 to 99999, which observers give to what they cannot match to the catalog. Their identity and launch are unknown, so they are titled "Unknown". The note in their details gives what observers call them, for most "Starshield". Search finds them by number. Some may be the same satellite as another one on the map.
 - **Came down.** GCAT has five of them as no longer in orbit. Their details give the date.

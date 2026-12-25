@@ -1,4 +1,4 @@
-export type ClassId = 'station' | 'starlink' | 'oneweb' | 'heo' | 'geo' | 'leo' | 'other' | 'unlisted' | 'unlistedOld';
+export type ClassId = 'station' | 'starlink' | 'oneweb' | 'heo' | 'geo' | 'leo' | 'other' | 'unlisted';
 
 export interface SatClass {
   id: ClassId;
@@ -7,8 +7,6 @@ export interface SatClass {
   /** Dot size in CSS pixels at zoom 1. */
   size: number;
   alpha: number;
-  /** Drawn as a ring instead of a dot. */
-  hollow?: true;
 }
 
 /**
@@ -24,8 +22,6 @@ export const CLASSES: readonly SatClass[] = [
   { id: 'geo', label: 'Geosynchronous', color: '#d9560f', size: 2.8, alpha: 1 },
   { id: 'heo', label: 'Highly elliptical', color: '#dc80d6', size: 3.2, alpha: 1 },
   // Not on CelesTrak's list. Hobbyists only supply the orbit: the satellites are mostly classified government ones.
-  // The same color twice: the ring tells them apart, on the map and in the legend.
-  { id: 'unlistedOld', label: 'Unlisted, old orbit', color: '#a83cf5', size: 4.2, alpha: 1, hollow: true },
   { id: 'unlisted', label: 'Unlisted', color: '#a83cf5', size: 3.6, alpha: 1 },
   { id: 'station', label: 'Space stations', color: '#ffffff', size: 5, alpha: 1 },
 ];

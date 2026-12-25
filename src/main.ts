@@ -154,7 +154,6 @@ const countEls = CLASSES.map((cls, index) => {
   button.type = 'button';
   button.setAttribute('aria-pressed', 'true');
   button.style.setProperty('--c', cls.color);
-  button.classList.toggle('hollow', cls.hollow === true);
   const label = Object.assign(document.createElement('span'), { textContent: cls.label });
   const count = Object.assign(document.createElement('span'), { className: 'num', textContent: '' });
   button.append(document.createElement('i'), label, count);

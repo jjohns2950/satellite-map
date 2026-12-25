@@ -108,13 +108,6 @@ describe('drawing launch siblings', () => {
     expect(at(2)).toHaveLength(3);
   });
 
-  it('draws unlisted satellites with old orbits as rings', () => {
-    const { unlisted, unlistedOld } = CLASS_INDEX;
-    const at = scene([leo, unlisted, unlistedOld]).draw();
-    expect(at(1)).toMatchObject([{ kind: 'fill', color: CLASSES[unlisted].color }]);
-    expect(at(2)).toMatchObject([{ kind: 'stroke', color: CLASSES[unlistedOld].color }]);
-  });
-
   it('forgets the highlight when the list of satellites changes', () => {
     const { layer } = scene([leo, starlink]);
     layer.highlight = { selected: 0, siblings: [1] };

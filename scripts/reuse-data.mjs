@@ -1,4 +1,4 @@
-// Gets data for a build without contacting CelesTrak: the live site's copy, or the seed if there is none.
+// Gets orbits for a build without contacting CelesTrak: the live site's copy, or the seed if there is none.
 // With --local, uses whatever is already in public/data, or the seed (for development).
 import { access, copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -7,9 +7,30 @@ import { checkOmmCsv } from './omm-check.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-async function copySeed(/** @type {string} */ outDir) {
+/** The orbits, and the time they were downloaded. */
+const ORBITS = ['active.csv', 'meta.json'];
+
+async function copySeed(/** @type {string} */ outDir, names = ORBITS) {
   await mkdir(outDir, { recursive: true });
-  for (const name of ['active.csv', 'meta.json']) await copyFile(join(ROOT, 'seed', name), join(outDir, name));
+  for (const name of names) await copyFile(join(ROOT, 'seed', name), join(outDir, name));
+}
+
+/**
+ * Fills in from the seed whatever a local build lacks. Returns the names of the files it copied.
+ * @param {string} outDir
+ */
+export async function prepareLocal(outDir) {
+  const copied = [];
+  for (const names of [ORBITS, ['identity.json']]) {
+    const present = await access(join(outDir, names[0])).then(
+      () => true,
+      () => false,
+    );
+    if (present) continue;
+    await copySeed(outDir, names);
+    copied.push(...names);
+  }
+  return copied;
 }
 
 /**
@@ -49,12 +70,8 @@ export async function reuseData({ siteUrl, fetchImpl = fetch, outDir = join(ROOT
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const outDir = join(ROOT, 'public/data');
   if (process.argv.includes('--local')) {
-    const present = await access(join(outDir, 'active.csv')).then(
-      () => true,
-      () => false,
-    );
-    if (!present) await copySeed(outDir);
-    console.log(present ? 'Using data already in public/data' : 'Using the seed snapshot');
+    const copied = await prepareLocal(outDir);
+    console.log(copied.length > 0 ? `Using the seed for ${copied.join(', ')}` : 'Using data already in public/data');
   } else {
     const siteUrl = process.env.SITE_URL;
     if (!siteUrl) throw new Error('SITE_URL is not set');

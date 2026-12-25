@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exitCodeFor, fetchData, SOURCE_URL, USER_AGENT } from '../scripts/fetch-data.mjs';
 import { REQUIRED_COLUMNS } from '../scripts/omm-check.mjs';
-import { reuseData } from '../scripts/reuse-data.mjs';
+import { prepareLocal, reuseData } from '../scripts/reuse-data.mjs';
 import { seedMeta, seedText } from './helpers.ts';
 
 let dir: string;
@@ -101,5 +101,28 @@ describe('reusing data on a push', () => {
     const fetchImpl = site(new Response('', { status: 503 }));
     await expect(reuseData({ siteUrl, fetchImpl: fetchImpl as unknown as typeof fetch, outDir: dir })).rejects.toThrow('503');
     expect(await readdir(dir)).toEqual([]);
+  });
+});
+
+describe('local builds', () => {
+  const seedOf = (name: string) => readFile(new URL(`../seed/${name}`, import.meta.url), 'utf8');
+
+  it('start from the seed', async () => {
+    await prepareLocal(dir);
+    for (const name of ['active.csv', 'meta.json', 'identity.json']) {
+      expect(await readFile(join(dir, name), 'utf8')).toBe(await seedOf(name));
+    }
+  });
+
+  it('keep what is already there and add only what is missing', async () => {
+    await writeFile(join(dir, 'active.csv'), 'mine');
+    await writeFile(join(dir, 'meta.json'), 'mine');
+    await prepareLocal(dir);
+    expect(await readFile(join(dir, 'active.csv'), 'utf8')).toBe('mine');
+    expect(await readFile(join(dir, 'meta.json'), 'utf8')).toBe('mine');
+    expect(await readFile(join(dir, 'identity.json'), 'utf8')).toBe(await seedOf('identity.json'));
+    await writeFile(join(dir, 'identity.json'), 'mine');
+    await prepareLocal(dir);
+    expect(await readFile(join(dir, 'identity.json'), 'utf8')).toBe('mine');
   });
 });

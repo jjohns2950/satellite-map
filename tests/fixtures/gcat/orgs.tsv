@@ -1,0 +1,26 @@
+#Code	UCode	StateCode	Type	Class	TStart	TStop	ShortName	Name	Location	Longitude	Latitude	Error	Parent	ShortEName	EName	UName
+# Updated 2026 Dec 24 2353:48
+CN	CN	CN	CY	C	1949 Oct  1	-	Zhongguo	Zhonghua Renmin Gongheguo	Beijing	    116.3800 	   39.9200 	0.0200 	-	China	China, People's Republic of	中华人民共和国
+P	P	P	CY	C	1139 Jul 25	-	Portugal	Republica Portuguesa	Lisboa, Portugal	     -9.1400 	   38.7100 	0.0200 	-	Portugal	Portuguese Republic	República Portuguesa
+RU	SU	RU	CY	C	1991 Dec 26	-	Rossiya	Rossiyskaya Federatsiya	Moskva, Rossiya	     37.6200 	   55.7500 	0.0200 	-	Russia	Russian Federation	Российская Федерация
+SU	SU	SU	CY	C	1922 Dec 30	1991 Dec 26	SSSR	Soyuz Sovetskikh Sotsialisticheskikh Respublik	Moskva, RSFSR, SSSR	     37.6200 	   55.7500 	0.0200 	-	USSR	Union of Soviet Socialist Republics	Союз Советских Социалистических Республик
+US	US	US	CY	C	1776 Jul  4	-	USA	United States of America	Washington, DC	    -77.0200 	   38.9000 	0.0200 	-	USA	United States of America	United States of America
+AFSSD	AFWDD	US	O	D	1961 Apr  1	1967 Jul	USAF SSD	US Air Force Space Systems Division	El Segundo, California	   -118.4100 	   33.9200 	0.0200 	AFSC	-	-	US Air Force Space Systems Division
+BALL	BALL	US	PL	B	1956	2024 Feb 16	Ball	Ball Aerospace	Boulder, Colorado	   -105.2700 	   40.0100 	0.0200 	-	-	-	Ball Aerospace
+CASC	CASC	CN	O/LA/LV/PL	C	1999 Jul	-	CASC	Zhongguo hangtian keji jituangongsi	Beijing, Zhongguo	    116.3800 	   39.9200 	0.0200 	-	China Aerospace	China Aerospace Corp	中国航天科技集团公司
+CAST	CAST	CN	O/LA/PL/S	C	1968 Feb 20	-	CAST	Zhongguo kongjian jishu yanjiu yuan	Beijing:Haidian	    116.3000 	   39.9600 	0.0200 	CASC	-	Chinese Academy of Space Technology, Beijing (CASC 5th Acad)	中国空间技术研究院
+CMSEO	CMSEO	CN	O	C	1999?	-	ZZHGB	zhongguo zairen hangtian gongcheng bangonghsi	Beijing	    116.3800 	   39.9200 	0.0200 	ZZB	CMSEO	China Manned Space Engineering Office	中国载人航天工程办公室
+CUA	CUA	US	PL	B	1998	-	CU Aerospace	Champaign-Urbana Aerospace LLC	Champaign-Urbana, Illinois	    -88.3000 	   40.2000 	0.0200 	-	-	-	Champaign-Urbana Aerospace LLC
+DKJ	DKJ	CN	O/PL	B	2002	-	CETG	Zhongguo dianzi keji jituan YG	Beijing:Haidian	    116.3000 	   39.9600 	0.0200 	-	-	China Electronics Technology Group Co. Ltd.	中国电子科技集团有限公司
+FSB	KGB	RU	O	D	1995	-	FSB	Federal'naya sluzhba bezopasnosti Rossiyskoy Federatsii	Moskva	     37.6200 	   55.7500 	0.0200 	-	-	-	Федеральная служба безопасности Российской Федерации
+GSFC	GSFC	US	O/LA/LV/PL/S	C	1959 May  1	*	GSFC	NASA Goddard Space Flight Center	Greenbelt, Maryland	    -76.8900 	   38.9900 	0.0200 	NASA	-	-	NASA Goddard Space Flight Center
+JSC	JSC	US	O/LA/PL/S	C	1973 Feb 17	-	NASA JSC	NASA Johnson Space Flight Center	Houston:Clear Lake, Texas	    -95.1200 	   29.5600 	0.0200 	NASA	-	-	NASA Johnson Space Flight Center
+KHRR	KHRU	RU	O/LA/LV/PL	C	1998	2014 Mar	Khrunichev	GKNPTs im. M.V. Khrunichev, Roskosmos	Moskva:Fili	     37.5000 	   55.7500 	0.0200 	-	-	Khrunichev State Research and Production Center	Государственный космический научно-производственный центр имени М.В.Хруничева
+LUSO	LUSO	P	O/PL	B	2002	-	LusoSpace	LusoSpace	Lisboa	     -9.1400 	   38.7400 	0.0200 	-	-	-	LusoSpace
+NOAA	ESSA	US	O/LA/W/S	C	1970 Oct  3	-	NOAA	National Oceanic and Atmospheric Administration	Suitland, Maryland	    -76.9200 	   38.8500 	0.0200 	DOC	-	-	National Oceanic and Atmospheric Administration
+NPOL	NPOL	RU	O/LA/LV/PL/E/LS/S	C	1965	2014 Mar	Lavochkin	NPO Lavochkin	Moskva:Khimki	     37.4500 	   55.9000 	0.0200 	-	-	-	НПО им. Лавочкина
+NPOPM	NPOPM	SU	O/PL	C	1977	1994	NPO PM	NPO Prikladnoi Mekhaniki	Zheleznogorsk (Krasnoyarsk-26)	     93.5300 	   56.2500 	0.0200 	MOM	-	NPO Applied Mechanics	НПО прикладной механики имени академика М.Ф. Решетнёва
+OAZ	POL	SU	LV/PL	B	1965	1990?	Omsk Av. Zav.	KB Omsk Aviatsionniy Zavod	Omsk	     73.3700 	   54.9800 	0.0200 	-	-	Omsk Aviation Plant	Омские авиационные завод
+OKB1	OKB1	SU	O/LA/LV/PL/E	C	1946	1966 Mar  6	OKB-1	OKB-1 im. S.P. Korolev	Korolev:Podlipki	     37.8200 	   55.9300 	0.0200 	-	-	-	ОКБ-1 им. С.П. Королева
+RESH	NPOPM	RU	O/PL	C	2006	-	Resehetnev ISS	OAO M. Reshetnev Information Satellite Systems	Zheleznogorsk (Krasnoyarsk-26)	     93.5300 	   56.2500 	0.0200 	FKA	-	-	ОАО «Информационные спутниковые системы» имени академика М. Ф. Решетнёва
+SAST	SBA	CN	O/LA/LV/PL	B	1993	-	SAST	Shanghai hangtian jishu yanjiuyuan	Shanghai:Minghan	    121.3800 	   31.1100 	0.0200 	CASC	-	Shanghai Academy of Space Technology (CASC 8th Acad)	上海航天技术研究院

@@ -1,0 +1,3 @@
+#JCAT	Satcat	Launch_Tag	Piece	Type	Name	PLName	LDate	Parent	SDate	Primary	DDate	Status	Dest	Owner	State	Manufacturer	Bus	Motor	Mass	MassFlag	DryMass	DryFlag	TotMass	TotFlag	Length	LFlag	Diameter	DFlag	Span	SpanFlag	Shape	ODate	Perigee	PF	Apogee	AF	Inc	IF	OpOrbit	OQUAL	AltNames
+# Updated 2026 Dec 24 2354:56
+S100000   	100000	2026-067	2026-067CY	P           	Saramago	Lusiada-3	2026 Mar 30	S68435	2026 Jul	Earth	-	O	-	LUSO	P	LUSO	Cubesat 8U	-	      15 	?	     15 	?	      15 	?	   0.4 	 	  0.2 	 	    0.4 	 	Box	2026 Jul 14	     500	 	     508	 	 97.46 	 	LLEO/S	-	-

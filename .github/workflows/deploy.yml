@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       built: ${{ steps.upload.outcome == 'success' }}
+      failed: ${{ steps.fetch.outcome == 'failure' || steps.identity.outputs.overdue == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,26 +36,36 @@ jobs:
       - uses: actions/configure-pages@v6
         id: pages
 
-      # Schedule and manual runs: one CelesTrak request. Exits 1 on failure, which stops the job here.
+      # Schedule and manual runs: one CelesTrak request. A failure must not hold back the other source, so the
+      # run carries on, and the report job fails it at the end.
       - name: Fetch new data from CelesTrak
         id: fetch
         if: github.event_name != 'push'
+        continue-on-error: true
         run: node scripts/fetch-data.mjs
 
+      # Asks GCAT at most once a day. If that fails, the live copy is used. Stops the job only if that fails too.
+      - name: Update identities from GCAT
+        id: identity
+        run: node scripts/update-identity.mjs
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+
       # Pushes never contact CelesTrak.
-      - name: Reuse live data
-        if: github.event_name == 'push'
+      - name: Reuse live orbits
+        if: steps.fetch.outputs.status != 'updated' && (github.event_name == 'push' || steps.identity.outputs.status == 'updated')
         run: node scripts/reuse-data.mjs
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
 
-      # A skipped fetch builds nothing, so nothing is deployed and the last good site stays live.
+      # With nothing new, nothing is built or deployed and the last good site stays live.
       - name: Build
-        if: github.event_name == 'push' || steps.fetch.outputs.status == 'updated'
+        id: build
+        if: github.event_name == 'push' || steps.fetch.outputs.status == 'updated' || steps.identity.outputs.status == 'updated'
         run: npm run build
       - uses: actions/upload-pages-artifact@v5
         id: upload
-        if: github.event_name == 'push' || steps.fetch.outputs.status == 'updated'
+        if: steps.build.outcome == 'success'
         with:
           path: dist
 
@@ -69,3 +80,14 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v5
         id: deployment
+
+  # Fails the run, so GitHub notifies the owner, after everything that could be deployed has been.
+  report:
+    needs: [build, deploy]
+    if: always() && needs.build.outputs.failed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "::error title=Refresh failed::A data source failed. The build job says which. The site keeps its last good data."
+          exit 1

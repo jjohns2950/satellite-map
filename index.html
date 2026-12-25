@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#080c10" />
-    <meta name="description" content="Live 2D map of every active satellite, using CelesTrak orbital data." />
+    <meta name="description" content="Live 2D map of every active satellite, using CelesTrak orbital data and GCAT identities." />
     <title>Active satellites</title>
     <link
       rel="icon"
@@ -52,7 +52,12 @@
           <h2 id="p-name" tabindex="-1"></h2>
           <button id="p-close" type="button" aria-label="Close details">×</button>
         </header>
-        <dl id="p-list"></dl>
+        <div id="identity">
+          <h3 id="identity-title"></h3>
+          <dl id="identity-list" aria-labelledby="identity-title"></dl>
+          <p id="identity-note" class="note"></p>
+        </div>
+        <dl id="p-list" aria-label="Orbit, from CelesTrak"></dl>
         <button id="launch" type="button" aria-pressed="true" hidden></button>
         <p id="launch-alone" class="note"></p>
         <p class="note"><span class="key back"></span>last orbit <span class="key ahead"></span>next orbit</p>
@@ -86,7 +91,9 @@
           <p id="age" role="status"></p>
         </div>
         <footer>
-          Orbital data: <a href="https://celestrak.org/" rel="noopener">CelesTrak</a>. Map:
+          Orbital data: <a href="https://celestrak.org/" rel="noopener">CelesTrak</a>. Identities:
+          <a href="https://planet4589.org/space/gcat" rel="noopener">GCAT</a> (J. McDowell),
+          <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>. Map:
           <a href="https://www.naturalearthdata.com/" rel="noopener">Natural Earth</a>. Positions are approximate; not
           for collision avoidance.
         </footer>

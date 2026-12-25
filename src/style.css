@@ -272,6 +272,7 @@ h2:focus-visible {
 }
 
 #p-list div,
+#identity-list div,
 #attached-list div {
   display: flex;
   justify-content: space-between;
@@ -281,6 +282,10 @@ h2:focus-visible {
 
 dt {
   color: var(--muted);
+}
+
+#identity dt {
+  white-space: nowrap;
 }
 
 dd {
@@ -330,6 +335,25 @@ dd {
 
 .key.ahead {
   margin-left: 10px;
+}
+
+#identity {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+#identity h3 {
+  padding-top: 0;
+  color: var(--muted);
+}
+
+#identity .note {
+  padding-top: 2px;
+}
+
+#identity dd {
+  overflow-wrap: anywhere;
 }
 
 #attached {

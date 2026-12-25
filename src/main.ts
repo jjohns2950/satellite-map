@@ -6,6 +6,7 @@ import { DetailStore } from './detail.ts';
 import { PositionFeed, search, type SearchHit } from './feed.ts';
 import { ageText, dataAge, lat, launchText, lon } from './format.ts';
 import type { Box } from './graticule.ts';
+import { IdentityStore, identityRows } from './identity.ts';
 import { classOf, epochMs, launchId, launchYear, periodMinutes, siblingsOf, type Omm } from './omm.ts';
 import { groundTrack, stateAt, toSatrec } from './orbit.ts';
 import { Picked } from './picked.ts';
@@ -31,6 +32,7 @@ const layer = new SatLayer(satsCanvas, view);
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 const send = (message: ToWorker, transfer: Transferable[] = []) => worker.postMessage(message, transfer);
 const feed = new PositionFeed(send);
+const identities = new IdentityStore(loadIdentities, () => showIdentity());
 
 let catalog: Catalog | null = null;
 type Tracked = Selection & { omm: Omm; rec: SatRec; trackTime: number };
@@ -90,6 +92,13 @@ function loaded(key: string, next: Catalog) {
   }
   updateLaunch(); // every index may have changed
   updateAge();
+}
+
+async function loadIdentities(): Promise<unknown> {
+  // Asks the server whether the file has changed, and downloads it only if so.
+  const response = await fetch(`${DATA_URL}identity.json`, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
 }
 
 worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
@@ -265,12 +274,36 @@ function showDetails() {
   rows.period.textContent = period < 180 ? `${period.toFixed(1)} min` : `${(period / 60).toFixed(2)} h`;
   rows.year.textContent = String(launchYear(omm) ?? 'unknown');
   rows.launch.textContent = launchId(omm) ?? 'unknown';
+  showIdentity();
   showParts(id);
   $('panel').hidden = false;
   if (id !== shownId) $('panel').scrollTop = 0;
   shownId = id;
   layout(); // the panel may now cover part of the map
   updateSelected(true);
+}
+
+/** Says who and what the satellite in the details is, once that has been downloaded. */
+function showIdentity() {
+  if (!picked.main || !meta) return;
+  identities.want(meta.fetchedAt);
+  const { id, omm } = picked.main;
+  const { state, updated } = identities;
+  const identity = identities.find(id, omm.OBJECT_ID);
+  $('identity-title').textContent = `Identity, from GCAT${updated ? ` (${updated})` : ''}`;
+  $('identity-list').replaceChildren();
+  if (state === 'ready') {
+    for (const [label, value] of identityRows(identity, omm)) addRow($('identity-list'), label).textContent = value;
+  }
+  $('identity-note').textContent = {
+    loading: 'Loading…',
+    failed: 'Could not load this. Trying again soon.',
+    ready: identity ? '' : 'GCAT has no confirmed match for this catalog number.',
+  }[state];
+  $('identity-note').hidden = $('identity-note').textContent === '';
+  // GCAT's date says more than the year does, and its launch number replaces an unknown one.
+  rows.year.parentElement!.hidden = Boolean(identity?.launched);
+  rows.launch.parentElement!.hidden = Boolean(identity?.launch) && launchId(omm) === null;
 }
 
 /** Lists what is attached to a space station, each with its own launch year. Empty for anything else. */
@@ -331,6 +364,7 @@ function updateSelected(force = false) {
   const real = performance.now();
   if (!force && real - lastPanelUpdate < 200) return;
   lastPanelUpdate = real;
+  if (meta) identities.want(meta.fetchedAt); // tries again after a failure
   setText(rows.alt, state ? `${int.format(Math.round(state.altKm))} km` : 'unknown');
   setText(rows.speed, state ? `${state.speedKmS.toFixed(2)} km/s` : 'unknown');
   setText(rows.lat, state ? lat(state.lat) : 'unknown');

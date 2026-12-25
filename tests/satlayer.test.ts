@@ -50,17 +50,17 @@ function scene(classes: number[]) {
   const rad = (d: number) => (d * Math.PI) / 180;
   const positions = Float32Array.from(lons.flatMap((d) => [7000 * Math.cos(rad(d)), 7000 * Math.sin(rad(d)), 0]));
   const frame = { time: 0, positions, counts: [], dropped: 0 };
-  const selection: Selection = {
-    id: 1,
-    name: 'SAT 0',
-    classIndex: classes[0],
-    position: [lons[0], 0],
+  const selection = (i: number): Selection => ({
+    id: i + 1,
+    name: `SAT ${i}`,
+    classIndex: classes[i],
+    position: [lons[i], 0],
     back: [],
     ahead: [],
-  };
-  const draw = () => {
+  });
+  const draw = (...selected: number[]) => {
     drawn.length = 0;
-    layer.draw({ a: frame, b: frame, f: 0 }, selection, 1);
+    layer.draw({ a: frame, b: frame, f: 0 }, (selected.length > 0 ? selected : [0]).map(selection), 1);
     /** What was drawn at satellite i, in order. */
     return (i: number) => drawn.filter((d) => d.x === Math.round(view.project(lons[i], 0)[0]));
   };
@@ -111,5 +111,31 @@ describe('drawing launch siblings', () => {
     layer.highlight = { selected: 0, siblings: [1] };
     layer.setCatalog({ names: [], ids: new Int32Array(0), classes: new Uint8Array(0), launches: [], parts: [] });
     expect(layer.highlight).toBeNull();
+  });
+});
+
+describe('drawing several selected satellites', () => {
+  const rings = (shapes: { kind: string; across: number }[]) => shapes.filter((d) => d.kind === 'stroke' && d.across === 16);
+
+  it('rings and labels each of them', () => {
+    const { layer, draw } = scene([leo, starlink, leo, station]);
+    const at = draw(0, 2);
+    expect([0, 1, 2, 3].map((i) => rings(at(i)).length)).toEqual([1, 0, 1, 0]);
+    const selectedLabels = layer.labels.filter((l) => l.bottom - l.top === 18);
+    expect(selectedLabels).toHaveLength(2);
+  });
+
+  it('draws none when nothing is selected', () => {
+    const { layer, draw } = scene([leo, starlink]);
+    draw(0, 1);
+    const count = layer.labels.length;
+    layer.draw(null, [], 1);
+    expect(count).toBeGreaterThan(layer.labels.length);
+  });
+
+  it('keeps the others bright while the siblings of one are highlighted', () => {
+    const { layer, draw } = scene([leo, starlink, leo, station]);
+    layer.highlight = { selected: 0, siblings: [1] };
+    expect(draw(2, 0)(2).at(-1)).toMatchObject({ kind: 'stroke', across: 16, alpha: 1 });
   });
 });

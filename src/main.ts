@@ -8,6 +8,7 @@ import { ageText, dataAge, lat, launchText, lon } from './format.ts';
 import type { Box } from './graticule.ts';
 import { classOf, epochMs, launchId, launchYear, periodMinutes, siblingsOf, type Omm } from './omm.ts';
 import { groundTrack, stateAt, toSatrec } from './orbit.ts';
+import { Picked } from './picked.ts';
 import { Press } from './press.ts';
 import { View, type ProjectionName } from './projection.ts';
 import type { Catalog, FromWorker, ToWorker } from './protocol.ts';
@@ -32,8 +33,10 @@ const send = (message: ToWorker, transfer: Transferable[] = []) => worker.postMe
 const feed = new PositionFeed(send);
 
 let catalog: Catalog | null = null;
-let selected: (Selection & { omm: Omm; rec: SatRec; trackTime: number }) | null = null;
-let wantedId: number | null = null;
+type Tracked = Selection & { omm: Omm; rec: SatRec; trackTime: number };
+const picked = new Picked<Tracked>();
+/** Satellites whose data is on its way, and what to do with each when it arrives. */
+const wanted = new Map<number, { add: boolean; center: boolean }>();
 
 // ---------------------------------------------------------------- orbital data
 
@@ -78,9 +81,12 @@ function loaded(key: string, next: Catalog) {
   feed.clear();
   feed.restart(clock.now(), clock.speed);
   $('status').hidden = true;
-  if (selected) {
-    if (next.ids.includes(selected.id)) send({ type: 'detail', id: selected.id });
-    else deselect();
+  if (picked.main) {
+    for (const { id } of picked.all) {
+      if (next.ids.includes(id)) send({ type: 'detail', id });
+      else picked.remove(id);
+    }
+    if (!picked.main) deselect();
   }
   updateLaunch(); // every index may have changed
   updateAge();
@@ -98,7 +104,7 @@ worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       feed.receive(data);
       break;
     case 'detail':
-      if (data.omm) showDetail(data.omm);
+      receiveDetail(data.id, data.omm);
       break;
   }
 };
@@ -157,15 +163,30 @@ const setText = (el: HTMLElement, text: string) => {
 
 // ---------------------------------------------------------------- selection
 
-function select(id: number) {
-  wantedId = id;
+/** Asks for a satellite's data, then shows it: alone, or along with the ones already selected. */
+function select(id: number, { add = false, center = false } = {}) {
+  if (!add) wanted.clear();
+  wanted.set(id, { add, center });
   send({ type: 'detail', id });
+}
+
+/** A shift-click: adds a satellite to the selection, or takes it out again. */
+function toggle(id: number) {
+  if (wanted.delete(id)) return;
+  if (!picked.has(id)) {
+    select(id, { add: true });
+    return;
+  }
+  picked.remove(id);
+  if (picked.main) showDetails();
+  else deselect();
 }
 
 function deselect() {
   const hadFocus = $('panel').contains(document.activeElement);
-  selected = null;
-  wantedId = null;
+  picked.clear();
+  wanted.clear();
+  shownId = null;
   updateLaunch();
   $('panel').hidden = true;
   dirty = true;
@@ -200,23 +221,42 @@ const rows = Object.fromEntries(
 ) as Record<string, HTMLElement>;
 rows.launch.className = 'whole';
 
-function showDetail(omm: Omm) {
-  const id = omm.NORAD_CAT_ID;
-  if (id !== wantedId && id !== selected?.id) return;
-  const isNew = selected?.id !== id;
-  const classIndex = CLASSES.findIndex((c) => c.id === classOf(omm));
-  selected = {
+/** Takes in a satellite's data: one that was asked for, or new data for one that is selected. */
+function receiveDetail(id: number, omm: Omm | null) {
+  const want = wanted.get(id);
+  wanted.delete(id);
+  if (!omm || (!want && !picked.has(id))) return;
+  const isNew = picked.main?.id !== id;
+  const satellite: Tracked = {
     id,
     omm,
     rec: toSatrec(omm),
     name: omm.OBJECT_NAME,
-    classIndex,
+    classIndex: CLASSES.findIndex((c) => c.id === classOf(omm)),
     position: null,
     back: [],
     ahead: [],
     trackTime: NaN,
   };
-  $('p-name').textContent = omm.OBJECT_NAME;
+  if (want) picked.add(satellite, want.add);
+  else picked.update(satellite);
+  showDetails();
+  if (!want) return;
+  if (satellite.position) {
+    if (want.center) view.centerOn(...satellite.position);
+    else if (isNew) view.reveal(...satellite.position);
+  }
+  if (want.center) $('p-name').focus();
+}
+
+/** NORAD ID of the satellite the details showed last, or null if they were closed. */
+let shownId: number | null = null;
+
+/** Fills in the details of the satellite selected last. */
+function showDetails() {
+  if (!picked.main) return;
+  const { id, omm, name, classIndex } = picked.main;
+  $('p-name').textContent = name;
   updateLaunch();
   rows.id.textContent = String(id);
   rows.class.textContent = CLASSES[classIndex].label;
@@ -227,15 +267,10 @@ function showDetail(omm: Omm) {
   rows.launch.textContent = launchId(omm) ?? 'unknown';
   showParts(id);
   $('panel').hidden = false;
-  if (isNew) $('panel').scrollTop = 0;
+  if (id !== shownId) $('panel').scrollTop = 0;
+  shownId = id;
   layout(); // the panel may now cover part of the map
   updateSelected(true);
-  if (isNew && selected.position) {
-    if (centerNext) view.centerOn(...selected.position);
-    else view.reveal(...selected.position);
-  }
-  if (isNew && centerNext) $('p-name').focus();
-  centerNext = false;
 }
 
 /** Lists what is attached to a space station, each with its own launch year. Empty for anything else. */
@@ -252,8 +287,9 @@ function showParts(id: number) {
 /** Whether to highlight launch siblings. Carries over from one selection to the next. */
 let showSiblings = true;
 
-/** Finds the selected satellite's launch siblings, for the details and the map. */
+/** Finds the launch siblings of the satellite in the details, for the details and the map. */
 function updateLaunch() {
+  const selected = picked.main;
   const index = selected && catalog ? catalog.ids.indexOf(selected.id) : -1;
   const siblings = catalog ? siblingsOf(catalog.launches, index) : [];
   const text = selected ? launchText(selected.omm, siblings.length) : '';
@@ -271,22 +307,26 @@ $('launch').onclick = () => {
   updateLaunch();
 };
 
-/** Set when a satellite is picked from search, where it may be off screen. */
-let centerNext = false;
 let lastPanelUpdate = 0;
 
-function updateSelected(force = false) {
-  if (!selected) return;
-  const now = clock.now();
-  const state = stateAt(selected.rec, now);
-  selected.position = state ? [state.lon, state.lat] : null;
+/** Moves a selected satellite to a time, along with its track when that is due. */
+function moveTo(satellite: Tracked, now: number) {
+  const state = stateAt(satellite.rec, now);
+  satellite.position = state ? [state.lon, state.lat] : null;
 
-  const orbit = periodMinutes(selected.omm) * 60_000;
-  if (!(Math.abs(now - selected.trackTime) < orbit / TRACK_SAMPLES)) {
-    selected.trackTime = now;
-    selected.back = groundTrack(selected.rec, now, now - orbit, TRACK_SAMPLES);
-    selected.ahead = groundTrack(selected.rec, now, now + orbit, TRACK_SAMPLES);
+  const orbit = periodMinutes(satellite.omm) * 60_000;
+  if (!(Math.abs(now - satellite.trackTime) < orbit / TRACK_SAMPLES)) {
+    satellite.trackTime = now;
+    satellite.back = groundTrack(satellite.rec, now, now - orbit, TRACK_SAMPLES);
+    satellite.ahead = groundTrack(satellite.rec, now, now + orbit, TRACK_SAMPLES);
   }
+  return state;
+}
+
+function updateSelected(force = false) {
+  if (!picked.main) return;
+  const now = clock.now();
+  const state = picked.all.map((s) => moveTo(s, now)).at(-1); // the details show the last
 
   const real = performance.now();
   if (!force && real - lastPanelUpdate < 200) return;
@@ -295,7 +335,7 @@ function updateSelected(force = false) {
   setText(rows.speed, state ? `${state.speedKmS.toFixed(2)} km/s` : 'unknown');
   setText(rows.lat, state ? lat(state.lat) : 'unknown');
   setText(rows.lon, state ? lon(state.lon) : 'unknown');
-  setText(rows.age, ageText(now - epochMs(selected.omm)));
+  setText(rows.age, ageText(now - epochMs(picked.main.omm)));
 }
 
 $('p-close').onclick = deselect;
@@ -328,7 +368,7 @@ function renderResults() {
         Object.assign(document.createElement('span'), { className: 'num', textContent: String(hit.id) }),
       );
       li.onpointerdown = (e) => e.preventDefault(); // keep focus in the box until the click lands
-      li.onclick = () => choose(hit);
+      li.onclick = (e) => choose(hit, e.shiftKey);
       return li;
     }),
   );
@@ -346,16 +386,10 @@ function closeResults() {
   q.removeAttribute('aria-activedescendant');
 }
 
-function choose(hit: SearchHit) {
+function choose(hit: SearchHit, add: boolean) {
   q.value = '';
   closeResults();
-  centerNext = true;
-  if (selected?.id === hit.opens && selected.position) {
-    view.centerOn(...selected.position);
-    centerNext = false;
-  } else {
-    select(hit.opens);
-  }
+  select(hit.opens, { add, center: true }); // it may be off screen
 }
 
 function runSearch() {
@@ -373,7 +407,7 @@ q.onkeydown = (e) => {
     renderResults();
   } else if (e.key === 'Enter' && hits[activeHit]) {
     e.preventDefault();
-    choose(hits[activeHit]);
+    choose(hits[activeHit], e.shiftKey);
   } else if (e.key === 'Escape') {
     e.stopPropagation();
     q.value = '';
@@ -396,7 +430,7 @@ for (const button of speedButtons) {
 $('live').onclick = () => {
   clock.goLive();
   feed.restart(clock.now(), clock.speed);
-  if (selected) selected.trackTime = NaN;
+  for (const satellite of picked.all) satellite.trackTime = NaN;
   updateClock();
 };
 
@@ -429,10 +463,10 @@ for (const button of projectionButtons) {
 }
 showProjection();
 
-/** Where the selected satellite is on screen, or null if there is none or it is out of view. */
+/** Where the satellite in the details is on screen, or null if there is none or it is out of view. */
 function selectedPoint(): [x: number, y: number] | null {
-  if (!selected?.position) return null;
-  const point = view.project(...selected.position);
+  if (!picked.main?.position) return null;
+  const point = view.project(...picked.main.position);
   return view.isClear(...point) ? point : null;
 }
 
@@ -444,6 +478,7 @@ $('zoom-out').onclick = () => zoomStep(1 / 1.5);
 $('reset').onclick = () => view.reset();
 
 satsCanvas.onkeydown = (e) => {
+  if (e.key !== 'Shift') satsCanvas.classList.remove('clicked');
   const step = 60;
   const actions: Record<string, () => void> = {
     ArrowLeft: () => view.pan(step, 0),
@@ -460,7 +495,7 @@ satsCanvas.onkeydown = (e) => {
   actions[e.key]();
 };
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && selected) deselect();
+  if (e.key === 'Escape' && picked.main) deselect();
 });
 
 // ---------------------------------------------------------------- pointer: hover, click, drag, pinch
@@ -469,6 +504,8 @@ const pointers = new Map<number, { x: number; y: number }>();
 const press = new Press();
 /** NORAD ID of the satellite under the press when it began: by the time it ends, the dots may have moved on. */
 let pressed: number | null = null;
+/** Whether shift was down when the press began. */
+let isShiftPress = false;
 const MOUSE_REACH = 8;
 const TOUCH_REACH = 20;
 let hover: { x: number; y: number } | null = null;
@@ -479,12 +516,15 @@ const pinch = () => {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
 };
 
+satsCanvas.onblur = () => satsCanvas.classList.remove('clicked');
 satsCanvas.onpointerdown = (e) => {
   if (e.button !== 0) return;
   satsCanvas.setPointerCapture(e.pointerId);
+  satsCanvas.classList.add('clicked');
   if (pointers.size === 0) {
     press.start(e.clientX, e.clientY, e.pointerType);
     const reach = e.pointerType === 'mouse' ? MOUSE_REACH : TOUCH_REACH;
+    isShiftPress = e.shiftKey;
     pressed = catalog?.ids[layer.hit(e.clientX, e.clientY, reach)] ?? null;
   } else {
     press.dragging = true; // a pinch is never a click
@@ -519,8 +559,13 @@ satsCanvas.onpointerup = (e) => {
   if (!pointers.delete(e.pointerId) || pointers.size > 0) return;
   satsCanvas.classList.remove('dragging');
   if (press.dragging) return;
-  if (pressed !== null) select(pressed);
-  else deselect();
+  if (pressed === null) {
+    if (!isShiftPress) deselect(); // a shift-click that misses keeps what is selected
+  } else if (isShiftPress) {
+    toggle(pressed);
+  } else {
+    select(pressed);
+  }
 };
 satsCanvas.onpointercancel = (e) => {
   pointers.delete(e.pointerId);
@@ -612,7 +657,7 @@ function render() {
   // Keep drawing until there is something to show.
   dirty = frame === null;
   updateSelected();
-  layer.draw(frame, selected, Math.min(pixelRatio, 2));
+  layer.draw(frame, picked.all, Math.min(pixelRatio, 2));
   baseMap.draw(heldTime, pixelRatio, [...layer.labels, ...layer.panels, bar]);
   lastVersion = view.version;
   lastDetail = detail.version;

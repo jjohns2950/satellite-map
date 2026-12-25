@@ -56,7 +56,7 @@ export function nearest(
   return best;
 }
 
-/** Every satellite, the selected one's track, and all labels. Redraws every frame. */
+/** Every satellite, the tracks of the selected ones, and all labels. Redraws every frame. */
 export class SatLayer {
   /** Class indexes the legend has switched off. */
   readonly hidden = new Set<number>();
@@ -99,7 +99,7 @@ export class SatLayer {
     this.sy = new Float32Array(catalog.ids.length).fill(NaN);
   }
 
-  draw(frame: { a: Frame; b: Frame; f: number } | null, selection: Selection | null, dpr: number) {
+  draw(frame: { a: Frame; b: Frame; f: number } | null, selected: readonly Selection[], dpr: number) {
     const { ctx, canvas, view, sx, sy } = this;
     const w = Math.round(view.width * dpr);
     const h = Math.round(view.height * dpr);
@@ -109,7 +109,7 @@ export class SatLayer {
     this.labels = [];
     if (!frame || !this.catalog) return;
 
-    if (selection) this.drawTrack(selection);
+    for (const selection of selected) this.drawTrack(selection);
 
     const A = frame.a.positions;
     const B = frame.b.positions;
@@ -169,17 +169,19 @@ export class SatLayer {
     ctx.globalAlpha = 1;
     this.labels = drawGridLabels(ctx, view, this.panels); // above the dots, which would otherwise cover the text
 
-    if (this.issIndex >= 0 && selection?.id !== ISS_ID && Number.isFinite(sx[this.issIndex])) {
+    const isSelected = (id: number) => selected.some((s) => s.id === id);
+    if (this.issIndex >= 0 && !isSelected(ISS_ID) && Number.isFinite(sx[this.issIndex])) {
       this.label('ISS', sx[this.issIndex], sy[this.issIndex], 6);
     }
-    if (this.target >= 0 && this.catalog.ids[this.target] !== selection?.id && Number.isFinite(sx[this.target])) {
+    if (this.target >= 0 && !isSelected(this.catalog.ids[this.target]) && Number.isFinite(sx[this.target])) {
       ctx.strokeStyle = TEXT;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(sx[this.target], sy[this.target], 6, 0, TWO_PI);
       ctx.stroke();
     }
-    if (selection?.position) {
+    for (const selection of selected) {
+      if (!selection.position) continue;
       const [px, py] = view.project(...selection.position);
       ctx.fillStyle = CLASSES[selection.classIndex].color;
       ctx.beginPath();

@@ -63,6 +63,11 @@ canvas {
   outline-offset: -3px;
 }
 
+/* Holding shift for a click counts as using the keyboard, which would frame the whole map. */
+#sats.clicked {
+  outline: none;
+}
+
 .num {
   font-variant-numeric: tabular-nums;
 }

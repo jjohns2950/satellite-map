@@ -4,7 +4,7 @@ import { CLASSES } from './classes.ts';
 import { SimClock } from './clock.ts';
 import { DetailStore } from './detail.ts';
 import { PositionFeed, search, type SearchHit } from './feed.ts';
-import { ageText, dataAge, lat, launchText, lon, orbitNotes } from './format.ts';
+import { ageText, dataAge, lat, launchText, lon, orbitSource, orbitWarning } from './format.ts';
 import type { Box } from './graticule.ts';
 import { IdentityStore, identityRows } from './identity.ts';
 import {
@@ -241,10 +241,12 @@ const rows = Object.fromEntries(
       ['year', 'Launch year'],
       ['launch', 'Launch number'],
       ['age', 'Data age'],
+      ['source', 'Orbit source'],
     ] as const
   ).map(([key, label]) => [key, addRow($('p-list'), label)]),
 ) as Record<string, HTMLElement>;
 rows.launch.className = 'whole';
+rows.source.parentElement!.className = 'wide';
 const setLabel = (row: HTMLElement, label: string) => (row.previousElementSibling!.textContent = label);
 
 /** Takes in a satellite's data: one that was asked for, or new data for one that is selected. */
@@ -287,9 +289,13 @@ function showDetails() {
   setLabel(rows.id, hasTemporaryNumber(omm) ? 'Temporary ID' : 'NORAD ID');
   rows.id.textContent = String(id);
   setLabel(rows.age, isHobbyist(omm) ? 'Last observed' : 'Data age');
-  $('orbit-notes').replaceChildren(
-    ...orbitNotes(omm, Date.now()).map((text) => Object.assign(document.createElement('p'), { className: 'note', textContent: text })),
-  );
+  rows.age.parentElement!.classList.toggle('wide', isHobbyist(omm)); // too long for half a phone's width
+  const source = orbitSource(omm);
+  rows.source.textContent = source;
+  rows.source.parentElement!.hidden = source === null;
+  const warning = orbitWarning(omm, Date.now());
+  $('orbit-note').textContent = warning;
+  $('orbit-note').hidden = warning === '';
   rows.class.textContent = CLASSES[classIndex].label;
   rows.incl.textContent = `${omm.INCLINATION.toFixed(2)}°`;
   const period = periodMinutes(omm);
@@ -320,11 +326,7 @@ function showIdentity() {
   $('identity-note').textContent = {
     loading: 'Loading…',
     failed: 'Could not load this. Trying again soon.',
-    ready: identity
-      ? ''
-      : hasTemporaryNumber(omm)
-        ? 'Without a catalog number it cannot be looked up in GCAT.'
-        : 'GCAT has no confirmed match for this catalog number.',
+    ready: identity || hasTemporaryNumber(omm) ? '' : 'GCAT has no confirmed match for this catalog number.',
   }[state];
   $('identity-note').hidden = $('identity-note').textContent === '';
   // GCAT's date says more than the year does, and its launch number replaces an unknown one.

@@ -1,4 +1,4 @@
-import { hasTemporaryNumber, isHobbyist, isOldOrbit, isReleasedFromIss, launchId, type Omm } from './omm.ts';
+import { isHobbyist, isOldOrbit, isReleasedFromIss, launchId, type Omm } from './omm.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -29,16 +29,9 @@ export function launchText(o: Omm, siblings: number): string {
   return `Launch siblings: ${launchId(o) === null ? 'unknown' : siblings}`;
 }
 
-/** What the details add about where an orbit comes from and how far to trust it. Nothing for CelesTrak's. */
-export function orbitNotes(o: Omm, now: number): string[] {
-  if (!isHobbyist(o)) return [];
-  const notes = ['Orbit from hobbyist observers, collected by Mike McCants. CelesTrak does not list this object.'];
-  if (isOldOrbit(o, now)) notes.push('This orbit is old, so any position is a rough guess.');
-  if (hasTemporaryNumber(o)) {
-    const called = /^unk/i.test(o.OBJECT_NAME) ? '' : ` call it "${o.OBJECT_NAME}" but`;
-    notes.push(
-      `Observers${called} have not matched it to a catalog number. It may be the same satellite as another one shown here.`,
-    );
-  }
-  return notes;
-}
+/** Who measured the orbit, if it was not CelesTrak's source. */
+export const orbitSource = (o: Omm) => (isHobbyist(o) ? 'SeeSat-L observers, via Mike McCants' : null);
+
+/** What the details warn about in an unlisted satellite's orbit. Empty if there is nothing to say. */
+export const orbitWarning = (o: Omm, now: number) =>
+  isHobbyist(o) && isOldOrbit(o, now) ? 'This orbit is old, so any position is a rough guess.' : '';

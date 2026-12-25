@@ -284,7 +284,8 @@ dt {
   color: var(--muted);
 }
 
-#identity dt {
+#identity dt,
+.wide dt {
   white-space: nowrap;
 }
 
@@ -526,6 +527,10 @@ footer {
   #p-list div,
   #attached-list div {
     gap: 6px;
+  }
+
+  #p-list .wide {
+    grid-column: 1 / -1;
   }
 
   #p-close {

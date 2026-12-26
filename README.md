@@ -7,7 +7,7 @@ It also shows 467 unlisted objects, mostly classified government satellites whos
 ## What it shows
 
 - Each dot is one satellite, placed at the point on Earth directly below it and colored by class. Starlink, about two thirds of the total, is drawn smaller and dimmer so the rest stay visible.
-- The legend filters by class and counts the satellites in each. Search takes a name or a NORAD catalog number.
+- The legend filters by class and counts the satellites in each. "Select all" shows every class again. When all are shown it reads "Select none", which makes it quick to look at one class alone. Search takes a name or a NORAD catalog number.
 - Clicking or tapping a satellite shows its altitude, speed, position, orbit and launch number (the year and that year's count, such as 2022-053), plus its path over the ground for the last orbit (dashed) and the next one (solid).
 - The details start with what the satellite is: its purpose, owner, country, maker and launch date, from the GCAT catalog. Where GCAT has no confirmed match, they say "unknown". See [Identities](#identities).
 - Purple marks an unlisted object, tracked by hobbyists. Its details say where the orbit comes from, when the object was last observed and whether the orbit is too old to trust. See [Unlisted objects](#unlisted-objects).

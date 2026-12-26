@@ -160,14 +160,23 @@ const countEls = CLASSES.map((cls, index) => {
   const label = Object.assign(document.createElement('span'), { textContent: cls.label });
   const count = Object.assign(document.createElement('span'), { className: 'num', textContent: '' });
   button.append(document.createElement('i'), label, count);
-  button.onclick = () => {
-    const show = layer.hidden.delete(index);
-    if (!show) layer.hidden.add(index);
-    button.setAttribute('aria-pressed', String(show));
-    dirty = true;
-  };
+  button.onclick = () => showClass(index, layer.hidden.has(index));
   return { button, count };
 });
+
+function showClass(index: number, show: boolean) {
+  if (show) layer.hidden.delete(index);
+  else layer.hidden.add(index);
+  countEls[index].button.setAttribute('aria-pressed', String(show));
+  $('all').textContent = layer.hidden.size > 0 ? 'Select all' : 'Select none';
+  dirty = true;
+}
+
+$('all').onclick = () => {
+  const show = layer.hidden.size > 0;
+  CLASSES.forEach((_, index) => showClass(index, show));
+};
+
 // Listed from most to least notable, the reverse of the draw order.
 $('classes').append(
   ...[...countEls].reverse().map(({ button }) => {

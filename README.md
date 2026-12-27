@@ -120,7 +120,7 @@ Every run, whatever started it, also updates the other two sources:
 What can go wrong:
 
 - If CelesTrak says its data has not changed, the run ends cleanly and the site stays as it was.
-- If the CelesTrak download fails in any other way, the site keeps its last good orbits, the run fails and GitHub notifies the owner. The script never retries.
+- If the CelesTrak download fails in any other way, the site keeps its last good orbits and the run only shows a warning. Once those orbits are more than 24 hours old, a run in which the download fails is marked as failed, and GitHub notifies the owner. The script never retries; the next run does.
 - If GCAT or Mike McCants' site fails, the site keeps its last good copy and the run only shows a warning. Once that copy is more than two weeks old, the run fails and GitHub notifies the owner.
 - No failure holds back new data from another source.
 - An open page checks for new data every 30 minutes and swaps it in without reloading. It shows a warning when the data is more than 24 hours old.

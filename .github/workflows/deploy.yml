@@ -36,13 +36,16 @@ jobs:
       - uses: actions/configure-pages@v6
         id: pages
 
-      # Schedule and manual runs: one CelesTrak request. A failure must not hold back the other sources, so
-      # the run carries on, and the report job fails it at the end.
+      # Schedule and manual runs: one CelesTrak request. If it fails, the step fails only once the live data is more
+      # than 24 hours old. That must not hold back the other sources, so the run carries on, and the report job
+      # fails it at the end.
       - name: Fetch new data from CelesTrak
         id: fetch
         if: github.event_name != 'push'
         continue-on-error: true
         run: node scripts/fetch-data.mjs
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
 
       # In the next two steps, a source that fails leaves the live copy in use. They stop the job only if the live
       # copy cannot be read either.
@@ -103,5 +106,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          echo "::error title=Refresh failed::A data source failed. The build job says which. The site keeps its last good data."
+          echo "::error title=Refresh failed::A data source keeps failing. The build job says which. The site keeps its last good data."
           exit 1

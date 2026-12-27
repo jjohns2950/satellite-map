@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { exitCodeFor, fetchData, SOURCE_URL, USER_AGENT } from '../scripts/fetch-data.mjs';
+import { exitCodeFor, fetchData, liveDataTime, SOURCE_URL, USER_AGENT } from '../scripts/fetch-data.mjs';
 import { REQUIRED_COLUMNS } from '../scripts/omm-check.mjs';
 import { prepareLocal, reuseData } from '../scripts/reuse-data.mjs';
 import { seedMeta, seedText } from './helpers.ts';
@@ -23,7 +23,6 @@ describe('fetching from CelesTrak', () => {
     const now = () => new Date('2026-12-24T04:17:00Z');
     const outcome = await fetchData({ fetchImpl, outDir: dir, now });
     expect(outcome).toEqual({ status: 'updated', rowCount: seedMeta.rowCount, fetchedAt: '2026-12-24T04:17:00.000Z' });
-    expect(exitCodeFor(outcome)).toBe(0);
     expect(await readFile(join(dir, 'active.csv'), 'utf8')).toBe(seedText);
     expect(JSON.parse(await readFile(join(dir, 'meta.json'), 'utf8'))).toEqual({
       fetchedAt: '2026-12-24T04:17:00.000Z',
@@ -47,7 +46,6 @@ describe('fetching from CelesTrak', () => {
     );
     const outcome = await fetchData({ fetchImpl, outDir: dir });
     expect(outcome.status).toBe('skipped');
-    expect(exitCodeFor(outcome)).toBe(0);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(await readdir(dir)).toEqual([]);
   });
@@ -66,7 +64,6 @@ describe('fetching from CelesTrak', () => {
   ])('fails on %s, without retrying or writing files', async (_name, fetchImpl) => {
     const outcome = await fetchData({ fetchImpl: fetchImpl as unknown as typeof fetch, outDir: dir });
     expect(outcome.status).toBe('failed');
-    expect(exitCodeFor(outcome)).toBe(1);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(await readdir(dir)).toEqual([]);
   });
@@ -75,6 +72,52 @@ describe('fetching from CelesTrak', () => {
     await writeFile(join(dir, 'active.csv'), 'old');
     await fetchData({ fetchImpl: mock(500, ''), outDir: dir });
     expect(await readFile(join(dir, 'active.csv'), 'utf8')).toBe('old');
+  });
+});
+
+describe('telling the owner that CelesTrak failed', () => {
+  const failed = { status: 'failed', reason: 'HTTP 503' } as const;
+  const now = new Date('2026-12-27T12:00:00Z');
+  const siteUrl = 'https://example.test/satellite-map/';
+
+  it('waits until the live data is more than 24 hours old', () => {
+    expect(exitCodeFor(failed, '2026-12-26T12:00:00Z', now)).toBe(0);
+    expect(exitCodeFor(failed, '2026-12-26T11:59:00Z', now)).toBe(1);
+  });
+
+  it('does not wait when the age of the live data is unknown', () => {
+    expect(exitCodeFor(failed, null, now)).toBe(1);
+    expect(exitCodeFor(failed, 'soon', now)).toBe(1);
+  });
+
+  it('never happens without a failure, however old the data', () => {
+    expect(exitCodeFor({ status: 'skipped', reason: 'no newer data' }, '2026-12-01T00:00:00Z', now)).toBe(0);
+    expect(exitCodeFor({ status: 'updated', rowCount: 17_000, fetchedAt: '' }, null, now)).toBe(0);
+  });
+
+  it('goes by the time on the live site', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ fetchedAt: '2026-12-26T23:39:29.245Z', rowCount: 17_001 }));
+    expect(await liveDataTime({ siteUrl, fetchImpl: fetchImpl as unknown as typeof fetch })).toBe('2026-12-26T23:39:29.245Z');
+    const [url] = fetchImpl.mock.calls[0] as unknown as [string];
+    expect(url).toMatch(/^https:\/\/example\.test\/satellite-map\/data\/meta\.json\?/);
+  });
+
+  it.each([
+    ['is down', async () => new Response('', { status: 503 })],
+    ['cannot be reached', async () => Promise.reject(new TypeError('fetch failed'))],
+    ['sends something else', async () => new Response('<html></html>')],
+    ['gives no time', async () => Response.json({ rowCount: 1 })],
+  ])('knows no time if the site %s', async (_name, fetchImpl) => {
+    expect(await liveDataTime({ siteUrl, fetchImpl: fetchImpl as unknown as typeof fetch })).toBeNull();
+  });
+
+  it('says why a connection failed, which "fetch failed" does not', async () => {
+    const cause = new Error('Connect Timeout Error (attempted address: celestrak.org:443, timeout: 10000ms)');
+    const fetchImpl = async () => Promise.reject(new TypeError('fetch failed', { cause }));
+    expect(await fetchData({ fetchImpl, outDir: dir })).toEqual({
+      status: 'failed',
+      reason: `request error: fetch failed: ${cause.message}`,
+    });
   });
 });
 

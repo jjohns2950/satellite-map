@@ -28,7 +28,11 @@ const OVERDUE_MS = 14 * 24 * 3_600_000;
  * younger than `minAgeMs`.
  */
 
-const messageOf = (/** @type {unknown} */ error) => (error instanceof Error ? error.message : String(error));
+/** Includes the cause, because fetch only says "fetch failed" when it cannot connect. */
+export function messageOf(/** @type {unknown} */ error) {
+  if (!(error instanceof Error)) return String(error);
+  return error.cause instanceof Error && error.cause.message ? `${error.message}: ${error.cause.message}` : error.message;
+}
 
 /**
  * Writes the source's file: a new one, the live site's, or the seed's if there is neither. Throws only if
@@ -92,8 +96,8 @@ export async function updateSource(
 }
 
 /** Whether a source has failed for so long that the owner should hear of it. A short outage does no harm. */
-export function isOverdue(/** @type {Outcome} */ outcome, now = new Date()) {
-  return outcome.status === 'failed' && !(now.getTime() - Date.parse(outcome.fetchedAt ?? '') <= OVERDUE_MS);
+export function isOverdue(/** @type {Outcome} */ outcome, now = new Date(), limitMs = OVERDUE_MS) {
+  return outcome.status === 'failed' && !(now.getTime() - Date.parse(outcome.fetchedAt ?? '') <= limitMs);
 }
 
 /**
